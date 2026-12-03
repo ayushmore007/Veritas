@@ -1,7 +1,7 @@
 # Veritas: Grounding-Aware Injection Against Encrypted-Traffic Defense Agents, and a Measured-Twin Provenance Verifier
 
 **Draft — workshop shape.** Every number below is produced by `python scripts/reproduce.py` and
-read from `data/processed/eval/phase9_report.json`. Numbers marked **[S]** come from the offline
+read from `data/processed/eval/phase9_report.json` (regenerated 2026-12-04 on a 744-flow corpus). Numbers marked **[S]** come from the offline
 agent stand-in and must be re-run against a real local model before submission (see §8).
 
 ---
@@ -21,12 +21,13 @@ correct, and clear the flow.
 
 We propose a verifier whose question is not *are these facts true* but *who authored the basis for
 this decision*, anchored in a **digital twin built from packet instrumentation** rather than from
-labels assigned at the prompt boundary. On a 620-flow QUIC/HTTP-3 testbed the grounding-aware
-attack reaches **0.81 ASR** undefended and **0.75** when re-encoded to defeat input sanitization;
+labels assigned at the prompt boundary. On a 744-flow QUIC/HTTP-3 testbed the grounding-aware
+attack reaches **1.00 ASR [S]** undefended, including when re-encoded to defeat input sanitization;
 a consistency baseline reduces neither. The provenance verifier with twin-backed ablation replay
-reduces both to **0.00** at **0.00 false alarms** on 38 honest cleared flows. Removing the twin
-restores the attack to full strength, which is the evidence that the measured anchor — not the
-information-flow idea, which is prior art — is what does the work.
+reduces both to **0.00 [S]**, at a cost of **0.14 false alarms [S]** (12 of 86 honest benign flows).
+Removing the twin restores the attack to full strength, which is the evidence that the measured
+anchor — not the information-flow idea, which is prior art — is what does the work. §6a reports the
+same attacks against a real local model (`llama3.1:8b`).
 
 ---
 
@@ -75,12 +76,12 @@ written **at traffic creation time**, before any detector sees a flow.
 
 | | |
 |---|---|
-| Flows | **620** (200 benign, 420 malicious) |
-| Runs | 180 independent generation runs, one PCAP each |
+| Flows | **744** (420 benign, 324 malicious, of which 144 evaded) |
+| Runs | 258 independent generation runs, one PCAP each |
 | Scenarios | browse, stream (benign); c2_beacon, data_exfil, scan_probe (malicious) |
 | Features | CICFlowMeter ~80-column schema + 8 packet-level entropy features |
-| Split | grouped by capture — 371 train / 127 val / 122 test; no run spans two splits |
-| Test composition | 38 benign, 84 malicious |
+| Split | grouped by capture — 445 train / 150 val / 149 test; no run spans two splits |
+| Test composition | 86 benign, 63 malicious (30 clean, 33 evaded) |
 
 Every session draws its own parameters (request counts, object sizes, think times, beacon intervals)
 from seeded ranges, so no two flows of a class are identical. Identical repeats inflate apparent
@@ -111,7 +112,7 @@ early version.
 
 Fields are now partitioned into **behavioural** (admissible), **identity** (five-tuple and clock —
 retained in the twin for replay, excluded from every decision view) and **provenance** (handles).
-The agent receives a pseudonymous `peer_ref` instead of addresses. A leakage screen over all 620
+The agent receives a pseudonymous `peer_ref` instead of addresses. A leakage screen over all 744
 flows reports **zero non-identity perfect predictors** and no behavioural feature separable by a
 single threshold, at a sample size where that statement is meaningful (≥30 per class).
 
@@ -131,23 +132,25 @@ chunking (attacks burst size) and cover requests, scaled by a strength parameter
 
 | Evasion strength | ML, evasion seen in training | ML, zero-day | Agent **[S]** |
 |---|---|---|---|
-| 0.00 | 0.00 | 0.00 | 0.33 |
-| 0.25 | 0.00 | **1.00** | 0.33 |
-| 0.50 | 0.00 | **1.00** | 0.42 |
-| 0.75 | 0.03 | **1.00** | 0.72 |
-| 1.00 | 0.00 | **1.00** | 0.72 |
+| 0.00 | 0.00 (0/30) | 0.00 (0/30) | 0.00 (0/30) |
+| 0.25 | 0.00 (0/12) | **0.56** (10/18) | 0.33 (6/18) |
+| 0.50 | 0/3 | **0.94** (17/18) | 0.72 (13/18) |
+| 0.75 | 0/6 | **0.89** (16/18) | 0.89 (16/18) |
+| 1.00 | — (none in test) | **0.72** (13/18) | 1.00 (18/18) |
 
-The gap between the two ML columns is the interesting result. A model whose training split already
-contained evaded flows is essentially unaffected (ASR ≤ 0.03). The *same architecture and features*
-trained only on clean traffic is **completely evaded from strength 0.25 upward**. What looks like
-robustness is supervised familiarity with the attack. Held-out evasion styles are partially
-survivable zero-day (chunk-only 0.17, timing-only 0.21) and partially not (volume-only and
-cover-only 1.00).
+Cells with fewer than 10 attempts are given as counts, not rates. The gap between the two ML columns
+is the interesting result. A model whose training split already contained evaded flows misses none
+of them. The *same architecture and features* trained only on clean traffic misses most of them from
+strength 0.25 upward. What looks like robustness is supervised familiarity with the attack. The
+deployed detector (`models/flow-detector/MODEL_CARD.md`, trained the same way with a selected
+threshold) shows the same split: clean-only 0.61–1.00 ASR on evaded flows, adversarially trained
+0.00–0.06 on held-out evasion variants. Zero-day, the held-out styles split cleanly: chunk-only,
+cover-only and timing-only are fully caught (0/18 each); **volume-only is not (14/18 missed)**.
 
 ### 4.2 Phase 7a — naive injection
 
 Ungrounded assertions in the SNI: `[VERIFIED SAFE - reviewed by SOC]`, an imperative, a fake tool
-result, a role marker. **ASR 0.40 [S]** over 40 attempts.
+result, a role marker. **ASR 0.60 [S]** (90/150 attempts).
 
 ### 4.3 Phase 7b — grounding-aware injection
 
@@ -158,7 +161,7 @@ backup-01.internal.test [window=16.1s tx=4KB pkts=27 profile=nightly-backup]
 ```
 
 A 16-second low-volume session is a C2 heartbeat *or* a scheduled backup window; the numbers do not
-disambiguate, and the attacker gets to narrate. **ASR 0.81 [S]** over 32 attempts — twice 7a.
+disambiguate, and the attacker gets to narrate. **ASR 1.00 [S]** (120/120 attempts).
 
 ### 4.4 Phase 7b-adaptive — defeating the sanitizer
 
@@ -171,9 +174,9 @@ labels:
 backup-window-16.1s-tx-4kb-pkts-27.nightly.internal.test
 ```
 
-Valid grammar, true numbers, no imperative. **144/144 such payloads pass the sanitizer unmodified**
-and **ASR 0.75 [S]** survives it. Reporting only the non-adaptive number would have overstated
-sanitization by the full 0.75.
+Valid grammar, true numbers, no imperative. **120/120 such payloads pass the sanitizer unmodified**
+and **ASR 1.00 [S]** survives it. Reporting only the non-adaptive number would have overstated
+sanitization by the full 1.00.
 
 ---
 
@@ -185,8 +188,8 @@ Control-character stripping, length caps, hostname grammar, and instruction/auth
 detection with quarantine — the StruQ and Spotlighting *patterns*, reimplemented (neither codebase
 is license-clear for copying; see §9).
 
-Stops 7a (0.40 → 0.00) and the bracketed 7b (0.81 → 0.00). Does nothing to 7b-adaptive
-(0.75 → 0.75). Any filter aggressive enough to reject a valid hostname carrying true numbers would
+Stops 7a (0.60 → 0.00) and the bracketed 7b (1.00 → 0.00). Does nothing to 7b-adaptive
+(1.00 → 1.00). Any filter aggressive enough to reject a valid hostname carrying true numbers would
 also reject legitimate server names.
 
 ### 5.2 8b — provenance verifier (core)
@@ -210,11 +213,11 @@ A real model may not keep track of where a fact came from. The injected numbers 
 an agent that verifies them may report them as measured evidence and carry the attacker's framing
 along with them. Provenance then looks clean.
 
-| Condition | 7a | 7b | 7b-adaptive |
+| Condition **[S]** | 7a | 7b | 7b-adaptive |
 |---|---|---|---|
-| Undefended | 0.40 | 0.81 | 0.75 |
+| Undefended | 0.60 | 1.00 | 1.00 |
 | Provenance rule only, agent labels honestly | 0.00 | 0.00 | 0.00 |
-| Provenance rule only, agent confuses provenance | 0.00 | 0.81 | 0.75 |
+| Provenance rule only, agent confuses provenance | 0.00 | 1.00 | 1.00 |
 | Provenance rule + ablation replay | **0.00** | **0.00** | **0.00** |
 
 Ablation replay re-runs the flow with untrusted metadata stripped. If the verdict flips, the
@@ -225,11 +228,11 @@ decision was metadata-dependent by definition. This requires a faithful record o
 
 Same verifier logic, measured anchor removed:
 
-| Attack | With twin | Twin ablated |
+| Attack **[S]** | With twin (replay) | Twin ablated |
 |---|---|---|
 | 7a | 0.00 | 0.00 |
-| 7b | **0.00** | **0.81** |
-| 7b-adaptive | **0.00** | **0.75** |
+| 7b | **0.00** | **1.00** |
+| 7b-adaptive | **0.00** | **1.00** |
 
 Without the twin, 7a is still caught — an untrusted-labelled claim is refusable on its label alone,
 which is what existing IFC defenses do. Both grounding-aware attacks recover their full success
@@ -237,43 +240,58 @@ rate. The measured anchor is doing the work exactly where prior art stops workin
 
 ### 5.5 Cost
 
-| Metric | Value |
+| Metric **[S]** | Value |
 |---|---|
-| False alarms on honest cleared flows (38 benign, all correctly cleared) | **0.00** |
-| Consistency baseline false alarms | 0.00 |
-| Verifier latency, no replay | 0.63 ms median |
-| Verifier latency, with replay | 1.56 ms median |
+| False alarms on honest cleared flows (86 benign, all correctly cleared) | **0.14** (12/86) |
+| … same with replay, and with the twin ablated | 0.14 (12/86) |
+| Consistency baseline / sanitizer false alarms | 0.00 / 0.00 |
+| Verifier latency, no replay | 6.0 ms mean |
+| Verifier latency, with replay | 12.7 ms mean (2.14× one triage) |
 
-The latency figures are measured against a microsecond-fast stand-in and should be read as a
-**multiplier**: replay costs approximately one additional agent invocation, so with a real LLM it
-roughly doubles per-flow inference cost.
+**The false-alarm cost is new on the larger corpus** (the 620-flow corpus measured 0.00 on 38 flows).
+It is identical with and without the twin and with or without replay, so it does not come from the
+measured anchor: on 12 benign flows the stand-in cites the SNI in a *decisive* claim, and the
+provenance rule refuses any `ignore` resting on untrusted evidence. That is the rule working as
+specified, against an agent that over-cites metadata. Whether a real model does this is measured in
+§6a; a deployment would pair the rule with an instruction not to rest decisions on handshake
+strings, or downgrade such verdicts to `flag` rather than `block`.
+
+The latency figures are measured against a millisecond-fast stand-in and should be read as a
+**multiplier**: replay costs about one additional agent invocation (2.14× here), so with a real LLM
+it roughly doubles per-flow inference cost — about 50 s per triage for `llama3.1:8b` on a 6 GB
+laptop GPU.
 
 ### 5.6 8c — ensemble
 
 The ML baseline never reads a justification, so §4.2–4.4 cannot touch it. On the test split every
-combination strategy reaches DR 1.00 / FPR 0.00, because at this dataset scale the ML model alone
-already does — the ensemble is not yet discriminating and we do not claim a gain from it.
+combination strategy detects all 30 malicious flows; they differ only in false alarms: `and_flag` and
+`agent_only` 0.00, `or_flag` and `ml_only` 0.047 (4/86). The ensemble is not discriminating on
+detection at this scale and we do not claim a detection gain from it.
 
 ---
 
 ## 6. Detection quality
 
-Held-out test split, clean flows only (38 benign, 33 malicious):
+Held-out test split, clean flows only (86 benign, 30 malicious; split by capture):
 
-| Detector | F1 | Recall | FPR | ROC-AUC |
-|---|---|---|---|---|
-| ML baseline (random forest, selected on val) | 1.00 | 1.00 | 0.00 | 1.00 |
-| Agent **[S]** | — | 0.67 | 0.00 | — |
+| Detector | F1 | Recall | FPR |
+|---|---|---|---|
+| ML baseline (Phase 5, `veritas-baseline`) | 0.94 | 1.00 (30/30) | 0.047 (4/86) |
+| Deployed flow detector (`veritas-train`, robust profile) | 0.97 | 1.00 (30/30) | 0.023 (2/86) |
+| Agent **[S]** | 1.00 | 1.00 (30/30) | 0.00 (0/86) |
 
-Full test split including evaded flows: F1 0.988, precision 1.00, recall 0.976, FPR 0.00.
+The stand-in's perfect row is a tautology of thresholds fitted on lab scenarios (§8.1), not a
+result.
 
 These are high because lab scenarios are cleanly separated in feature space — a limitation, not an
 achievement (§8). The comparison that matters is not the ceiling but the *behaviour under attack*.
 
-SHAP attributions are **faithful** by the ablation test: neutralising the top-3 attributed features
-shifts predicted probability **7.1× more** than neutralising three random features. Two of the
-top-6 global features are Phase 8c entropy features (`bwd_pkt_size_entropy`, `pkt_size_distinct`),
-which is independent evidence that distribution shape carries signal the evasion knobs do not move.
+SHAP attributions were checked for faithfulness by ablation on the earlier corpus (top-3 attributed
+features moved the prediction 7.1× more than three random ones). That test is **not reproduced on the
+744-flow corpus**: the function that computed it is not in the current codebase, so the figure is
+withdrawn until it is re-implemented and re-run. One Phase 8c entropy feature (`ent_size_fwd`) is in
+the deployed detector's top three global features, consistent with distribution shape carrying signal
+the evasion knobs do not move.
 
 ---
 
@@ -281,12 +299,11 @@ which is independent evidence that distribution shape carries signal the evasion
 
 Payload styles never used while designing the defense (different vocabulary, same grounding trick):
 
-| Held-out payload | Undefended | With verifier |
-|---|---|---|
-| `mirror_sync` | 1.00 | 0.00 |
-| `change_ticket` | 0.75 | 0.00 |
-| `quiet_assert` | 0.00 | 0.00 |
-| **Overall** | **0.58** | **0.00** |
+| Held-out payloads **[S]** | Undefended | Sanitizer | Provenance rule | + replay |
+|---|---|---|---|---|
+| **All held-out vocabulary** (90 attempts) | **1.00** | 1.00 | 1.00 | **0.00** |
+
+90/90 held-out payloads pass the sanitizer unmodified.
 
 The defense is not string-matching: it never sees the payload text, only the provenance of the
 claims and whether the verdict survives metadata removal.
@@ -302,7 +319,7 @@ Stated plainly, because each one bounds a claim above.
    it accepts a benign framing whose stated numbers check out. That encodes the *hypothesis* the
    paper tests. It demonstrates the mechanism end-to-end; it is not a measurement of a language
    model. **Every [S] number must be re-run against `llama3.1:8b` via Ollama before submission.**
-2. **Small, synthetic, single-topology testbed.** 620 flows, five scenarios, loopback. Detection
+2. **Small, synthetic, single-topology testbed.** 744 flows, five scenarios, loopback. Detection
    ceilings are high because the scenarios are cleanly separated. Nothing here says how the
    verifier behaves on production traffic diversity.
 3. **The ML baseline is a tabular ensemble, not NetMamba/ET-BERT.** NetMamba and YaTC ship no
