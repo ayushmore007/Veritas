@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="veritas_bg">#030712</color>
+    <color name="veritas_surface">#0f172a</color>
+    <color name="veritas_surface_elevated">#1e293b</color>
+    <color name="veritas_cyan">#06b6d4</color>
+    <color name="veritas_cyan_glow">#22d3ee</color>
+    <color name="veritas_blue">#3b82f6</color>
+    <color name="veritas_green">#34d399</color>
+    <color name="veritas_red">#f87171</color>
+    <color name="veritas_yellow">#fbbf24</color>
+    <color name="veritas_text_primary">#f8fafc</color>
+    <color name="veritas_text_secondary">#94a3b8</color>
+    <color name="veritas_border">#1e293b</color>
+</resources>

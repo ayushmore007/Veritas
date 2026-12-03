@@ -56,8 +56,8 @@ Launch the interactive **Veritas Sentinel Security Dashboard**:
 python web/server.py            # listens on 127.0.0.1:8000
 ```
 
-The scanner probes whatever host you give it, so the server binds to loopback and rejects
-cross-origin API calls. Use `--host` only on a network you control. Live scans are recorded in
+The scanner probes whatever host you give it, so the server binds to loopback and, without an
+API key, rejects cross-origin API calls (except from the bundled Android app). Use `--host` only on a network you control. Live scans are recorded in
 `data/processed/twin/live_scans.db`, never in the research twin (`twin.db`).
 
 - **Server Identification**: Inspect target nodes (`cdn-edge-3`, `api-sync-7`, `backup-01`, or custom endpoints).

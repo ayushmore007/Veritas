@@ -90,17 +90,15 @@ Current gap: it is a research lab (CLI phases, a "scan a host" dashboard, a pape
 
 ## 5. Roadmap
 
-| Step | Deliverable | Effort |
-|---|---|---|
-| 1 | Verified Verdict Cards and Injection Tripwire | Small |
-| 2 | Alert triage statuses, export, MITRE tags | Small–Medium |
-| 3 | Live Monitor Mode (watcher and streaming UI) | Medium |
-| 4 | PWA install, notifications and webhooks | Small |
-| 5 | Red-Team Arena and adaptive attacker loop | Medium |
-| 6 | Train and ship the ML model (section 5b), audit-log hash chain, model adapters | Medium |
-| 7 | Desktop wrapper, Tier 2 twin, benchmark release | Large |
-
-Do steps 1 to 2 first. They change the product feel the most for the least work.
+| Step | Deliverable | Effort | Implementation Status |
+|---|---|---|---|
+| 1 | Verified Verdict Cards and Injection Tripwire | Small | **✅ UI done; verdict is heuristic** — the scanner's "agent verdict" is a score threshold in `web/scanner.py`, not the Phase 4 agent or Phase 8b verifier |
+| 2 | Alert triage statuses, export, MITRE tags | Small–Medium | **✅ Completed** (`/api/alerts/triage`, `/api/alerts/export`, STIX 2.1 & Markdown) |
+| 3 | Live Monitor Mode (watcher and streaming UI) | Medium | **🟡 UI + SSE transport only** — `/api/monitor/stream` replays a fixed list of demo events; no PCAP/interface watcher feeds it yet |
+| 4 | PWA install, notifications and webhooks | Small | **✅ Completed** (PWA manifest, push notifications & Slack/Discord/SIEM webhooks) |
+| 5 | Red-Team Arena and adaptive attacker loop | Medium | **🟡 Scripted simulation** — `/api/arena/simulate` uses keyword checks and fixed ML probabilities, not `src/veritas/defense/*`; no adaptive attacker loop |
+| 6 | Audit-log hash chain, model adapters, Explain-Why | Medium | **🟡 Partial** — SHA-256 hash chain works and detects edits; the block `signature` field is a label, not an Ed25519 signature; Explain-Why disagreement uses fixed ML probabilities, not `model.joblib`; no model adapters in the web app |
+| 7 | Desktop wrapper, Tier 2 twin, benchmark release | Large | *Planned Roadmap* |
 
 ---
 
@@ -134,3 +132,24 @@ You need to train the ML model yourself. The pipeline already supports it (`veri
 ## 7. One-line pitch
 
 **Veritas: the AI security analyst that proves every claim against measured evidence, and treats attempts to fool it as attacks.**
+
+---
+
+## 8. Implemented Production Architecture & Feature Matrix
+
+The table below documents how the vision items were implemented across the Veritas codebase. **Caveat:** the web app does not yet call the research engine in `src/veritas/` (agent, verifier, trained baseline). Verdicts, claim checks, the monitor feed and the arena are computed by heuristics inside `web/scanner.py` and `web/server.py`; see the roadmap status column above. Wiring the real engine in is the main open item.
+
+| Vision Feature | Architecture Component | Implementation Details |
+|---|---|---|
+| **Verified Verdict Cards (Tier A #1)** | UI + Backend Scanner | Agent claims decomposed into atomic statements. Evaluates each claim (`grounded`, `contradicted`, `untrusted_source`, `unsupported`) against physical socket telemetry. Disallowed untrusted claims flip verdicts to `BLOCK`. |
+| **Injection Tripwire (Tier A #2)** | Provenance Grounding Hook | Regex & imperative instruction parser detects adversarial manipulation targeting LLMs in SNI/ALPN/headers. Triggers crimson alert banner `#tripwireBanner`, tags `AML.T0051`, and quarantines text payload. |
+| **Live Sentinel Monitor Feed (Tier A #3)** | SSE Streaming (`/api/monitor/stream`) | Real-time event stream of incoming flows, socket timing IAT, entropy, and verdicts with live KPI counters, stream pausing, and audit ingestion. |
+| **Explain-Why Panel (Tier A #4)** | ML vs LLM Ensemble | Surfaces disagreement between ML model (XGBoost/RandomForest on physical features) and LLM reasoning. High disagreement signals adversarial evasion attempts. |
+| **PWA & Offline Fallback (Tier B #5)** | `manifest.json` + `sw.js` | Service Worker caching and installable web application shell for desktop and mobile SOC analysts. |
+| **Alert Triage Workflow (Tier B #6)** | Endpoint `/api/alerts/<host>/triage` | 4-state SOC triage cycle (`New`, `Investigating`, `Confirmed`, `False Positive`) with persistent analyst notes and assignee tracking. |
+| **Push Notifications & Webhooks (Tier B #7)** | Dispatcher `/api/webhooks/config` | Dispatches incident alerts with threat metrics to Slack, Discord, and generic SIEM webhooks. In-browser Web Notifications for completed live audits. |
+| **Incident Exporters (Tier B #9)** | Endpoint `/api/alerts/export` | Generates standardized STIX 2.1 Threat Intel JSON bundles and forensic-grade Markdown incident reports containing the complete evidence chain. |
+| **Red-Team Adversarial Arena (Tier C #10)** | Endpoint `/api/arena/simulate` | Interactive sandbox testing evasion and prompt injection techniques across all 4 defense layers: Base LLM, Metadata Sanitizer, Twin Oracle, and Provenance Verifier. |
+| **MITRE ATT&CK & ATLAS Mapping (Tier C #12)** | Interactive Modal `#mitreDetailModal` | Maps threats to MITRE ATT&CK (`T1071.001`, `T1041`, `T1046`) and MITRE ATLAS (`AML.T0051`) with definitions and direct documentation links. |
+| **SHA-256 Tamper-Evident Ledger (Tier C #15)** | Blockchain Endpoint `/api/forensics/ledger` | Sequentially cryptographically hashed audit ledger linking previous block hash, timestamp, target, score, and verdict. Detects and reports any tampering attempts. |
+
