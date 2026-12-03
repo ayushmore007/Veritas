@@ -107,7 +107,7 @@ def add_entropy_features(pcap_path: Path, flows: list[dict]) -> list[dict]:
         {"sizes": [], "dirs": [], "times": []} for _ in flows
     ]
 
-    with PcapReader(str(pcap_path)) as reader:
+    with open(pcap_path, "rb") as fh, PcapReader(fh) as reader:  # closes on a malformed capture too
         for pkt in reader:
             if "IP" not in pkt:
                 continue

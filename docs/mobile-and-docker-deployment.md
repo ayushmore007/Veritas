@@ -10,46 +10,30 @@ This guide describes how to run and deploy the **Veritas Sentinel Web Applicatio
 
 ## 1. Quick Start: LAN Mode for Mobile Phones
 
-By default, `python web/server.py` binds to `127.0.0.1:8000` for security on shared machines. To allow phones, tablets, or other workstations on your Wi-Fi/LAN to connect:
+`veritas-api` (or `python web/server.py`, which launches it) binds to `127.0.0.1:8000` and, with no
+API key, serves loopback clients only. To let a phone on your Wi-Fi connect, set a key and bind wide;
+the server refuses to bind beyond loopback without one:
 
 ```bash
-# Start server in LAN mode (listens on 0.0.0.0 and prints your local IP)
-python web/server.py --lan --port 8000
+export VERITAS_API_KEY="$(openssl rand -hex 24)"
+veritas-api --host 0.0.0.0 --port 8000
 ```
 
-When started, the terminal prints an accessible address, for example:
-```text
-  📱 LAN / Mobile Access: http://192.168.1.150:8000
-  💻 Desktop / Localhost: http://localhost:8000
-```
-
-On your mobile device connected to the same Wi-Fi, open Safari or Chrome and navigate to:
-`http://192.168.1.150:8000`
+On the phone, open `http://<your-PC-LAN-IP>:8000`. The Android emulator reaches the host's loopback
+server at `http://10.0.2.2:8000` without any of this.
 
 ---
 
-## 2. API Key Authentication & Rate Limiting
+## 2. API Key Authentication, Rate Limiting and the SSRF Guard
 
-To secure the server against unauthorized audits from other devices on your network:
-
-```bash
-# Require an API key for audit scans and sensitive operations
-python web/server.py --lan --api-key my-secure-token-2026
-```
-
-Or configure via environment variables:
-```bash
-export VERITAS_LAN=1
-export VERITAS_PORT=8000
-export VERITAS_API_KEY=my-secure-token-2026
-python web/server.py
-```
-
-### Configuring the Client on Mobile:
-1. Open the Sentinel dashboard in your mobile browser.
-2. If prompted with an authentication alert (HTTP 401), or by tapping the **⚙️ (Settings)** icon in the top header, the **Backend Connection & API Key** modal will open.
-3. Enter your token into the **API Key / Access Token** field and tap **Save & Connect**.
-4. The client will securely store the token in local storage and attach it to all subsequent audit requests via `Authorization: Bearer <token>` and `X-API-Key: <token>`.
+- With `VERITAS_API_KEY` set, every protected route needs the `X-API-Key` header. The monitor stream
+  (`/api/monitor/stream`) also accepts `?token=` because browsers' EventSource cannot send headers.
+- In the website, open **⚙️ Settings** and paste the key; it is sent as `X-API-Key` on every request.
+- Scans are rate-limited per client (token bucket, 12/min on `/scan` and `/verify-fix`).
+- Targets that resolve to private, loopback, link-local or metadata addresses are refused unless
+  `VERITAS_ALLOW_PRIVATE_TARGETS=1` (lab networks you are authorised to test).
+- CORS is off except for the bundled Android app's origin (`https://appassets.androidplatform.net`);
+  list others in `VERITAS_CORS_ORIGINS`.
 
 ---
 
@@ -75,37 +59,15 @@ Veritas Sentinel conforms to modern PWA specifications:
 
 ## 4. Containerized Deployment via Docker
 
-Veritas includes ready-to-use Docker assets in `docker/`.
-
-### Run Sentinel Web via Docker Compose:
 ```bash
-# Build and run the web application
-docker compose -f docker/docker-compose.yml up -d web
-
-# Follow live container logs
-docker compose -f docker/docker-compose.yml logs -f web
+export VERITAS_API_KEY="$(openssl rand -hex 24)"
+docker compose -f docker/docker-compose.yml up --build api      # website + API on :8000
+docker compose -f docker/docker-compose.yml logs -f api
 ```
 
-### Build and Run Standalone Docker Image:
-```bash
-# Build image
-docker build -t veritas-sentinel -f docker/Dockerfile.web .
-
-# Run container mapping port 8000
-docker run -d \
-  --name veritas-sentinel \
-  -p 8000:8000 \
-  -e VERITAS_LAN=1 \
-  -e VERITAS_API_KEY=my-prod-secret \
-  -v veritas-data:/app/data \
-  veritas-sentinel
-```
-
-### Healthcheck:
-The Dockerfile includes an automated healthcheck testing `http://localhost:8000/api/status`. Check status anytime with:
-```bash
-docker inspect --format='{{json .State.Health.Status}}' veritas-sentinel
-```
+Standalone image: `docker build -f docker/Dockerfile.api -t veritas-api .`, then
+`docker run -p 8000:8000 -e VERITAS_API_KEY=... -v veritas-data:/app/data veritas-api`.
+The image's healthcheck polls `/api/health`.
 
 ---
 
@@ -143,14 +105,14 @@ server {
 
 ## 6. Architecture & Security Controls
 
-| Component | Default Configuration | Configurable Via |
+| Component | Default | Configure with |
 | :--- | :--- | :--- |
-| **Listen Address** | `127.0.0.1` (loopback) | `--lan`, `--host <IP>`, `VERITAS_HOST` |
-| **Port** | `8000` | `--port <PORT>`, `VERITAS_PORT` |
-| **Authentication** | Optional (open on loopback) | `--api-key <TOKEN>`, `VERITAS_API_KEY` |
-| **CORS** | Enabled for cross-origin | `_send_cors_headers()` / `OPTIONS` |
-| **SSRF Protection** | Metadata service (169.254.x.x) & private subnets blocked | `--allow-internal` |
-| **Rate Limiter** | 20 scans per minute per client IP | Built-in token bucket |
-| **Audit Jobs** | Async background daemon + status polling | `POST /api/scan {"async": true}` |
-| **Storage Fallback**| LocalStorage with safe memory fallback | Auto-fallback on quota limit |
-| **Ethics Gate** | Mandatory consent modal on external targets | `safeStorage` consent flag |
+| **Listen address** | `127.0.0.1` | `veritas-api --host` (non-loopback needs `VERITAS_API_KEY`) |
+| **Port** | `8000` | `--port` |
+| **Authentication** | none; loopback clients only | `VERITAS_API_KEY` (`X-API-Key` header) |
+| **CORS** | Android app origin only | `VERITAS_CORS_ORIGINS` |
+| **SSRF guard** | private / loopback / link-local / metadata targets refused | `VERITAS_ALLOW_PRIVATE_TARGETS=1` |
+| **Rate limits** | 12 scans/min, 30 analyses/min per client | built in |
+| **Async scans** | `POST /api/scan {"async": true}` + `GET /api/scan/jobs/{id}` | — |
+| **Agent LLM** | Ollama from `config/agent.yaml`, deterministic stand-in if unreachable | `VERITAS_AGENT_PROVIDER` |
+| **Ethics gate** | consent modal before scanning external targets | — |

@@ -1,5 +1,11 @@
 # Web App Issues That Block a Mobile App — Resolution Status
 
+> **Superseded backend (2026-12-03).** The standard-library server in `web/server.py` that
+> this log describes was replaced by the FastAPI backend in `src/veritas/api/`; `web/server.py`
+> now only launches it. Flags such as `--lan`, `VERITAS_LAN` and the `_send_cors_headers`
+> handler no longer exist — see README §1 and `docs/mobile-and-docker-deployment.md` for the
+> current auth, CORS, SSRF and rate-limit behaviour. The issue list is kept as a record.
+
 Scope: `web/` (`server.py`, `scanner.py`, `app.js`, `index.html`, `styles.css`), plus PWA assets (`manifest.webmanifest`, `sw.js`, `icon.svg`), and deployment assets (`docker/Dockerfile.web`, `docker/docker-compose.yml`, `docs/mobile-and-docker-deployment.md`).
 
 All 17 issues below have code addressing them. Tests: `tests/test_web.py` and `tests/test_web_improvements.py`. Corrections made during the 2026-12-03 audit are marked **[Audit]**.

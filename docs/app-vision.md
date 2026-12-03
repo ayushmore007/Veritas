@@ -92,12 +92,12 @@ Current gap: it is a research lab (CLI phases, a "scan a host" dashboard, a pape
 
 | Step | Deliverable | Effort | Implementation Status |
 |---|---|---|---|
-| 1 | Verified Verdict Cards and Injection Tripwire | Small | **✅ UI done; verdict is heuristic** — the scanner's "agent verdict" is a score threshold in `web/scanner.py`, not the Phase 4 agent or Phase 8b verifier |
-| 2 | Alert triage statuses, export, MITRE tags | Small–Medium | **✅ Completed** (`/api/alerts/triage`, `/api/alerts/export`, STIX 2.1 & Markdown) |
-| 3 | Live Monitor Mode (watcher and streaming UI) | Medium | **🟡 UI + SSE transport only** — `/api/monitor/stream` replays a fixed list of demo events; no PCAP/interface watcher feeds it yet |
-| 4 | PWA install, notifications and webhooks | Small | **✅ Completed** (PWA manifest, push notifications & Slack/Discord/SIEM webhooks) |
-| 5 | Red-Team Arena and adaptive attacker loop | Medium | **🟡 Scripted simulation** — `/api/arena/simulate` uses keyword checks and fixed ML probabilities, not `src/veritas/defense/*`; no adaptive attacker loop |
-| 6 | Audit-log hash chain, model adapters, Explain-Why | Medium | **🟡 Partial** — SHA-256 hash chain works and detects edits; the block `signature` field is a label, not an Ed25519 signature; Explain-Why disagreement uses fixed ML probabilities, not `model.joblib`; no model adapters in the web app |
+| 1 | Verified Verdict Cards and Injection Tripwire | Small | **✅ Done** for twin flows (`/api/explain`, arena, monitor run the real agent + verifier). Live *host* scans still use the scanner's own score-threshold verdict in `web/scanner.py`: a TLS/HTTP probe produces no CICFlowMeter flow for the agent to triage |
+| 2 | Alert triage statuses, export, MITRE tags | Small–Medium | **✅ Done** (`/api/alerts/{host}/triage`, `/api/alerts/export`: STIX 2.1, Markdown, JSON) |
+| 3 | Live Monitor Mode (watcher and streaming UI) | Medium | **🟡 Real engine, replayed input** — `/api/monitor/stream` streams finished live scans and runs twin flows through sanitizer → agent → verifier → trained model. No live interface/PCAP-directory watcher yet |
+| 4 | PWA install, notifications and webhooks | Small | **✅ Done** except server push: PWA manifest + service worker, client-side notifications, Slack/Discord/generic webhooks (https only). `/notifications/subscribe` says server push (VAPID) is not implemented |
+| 5 | Red-Team Arena and adaptive attacker loop | Medium | **✅ Arena done; 🟡 no automated attacker** — `/api/arena/simulate` sends real Phase 7 payloads (7a, 7b, 7b-adaptive, held-out) against real twin flows, optionally Phase 6-evaded ones, through every defense layer. An LLM that mutates payloads automatically is not built |
+| 6 | Audit-log hash chain, model adapters, Explain-Why | Medium | **✅ Done** — SHA-256 chain with real Ed25519 signatures (key in `data/processed/twin/ledger_signing_key.pem`), so re-hashing an edited chain is caught; `/api/explain` puts agent reasoning beside the trained model's SHAP attributions with a disagreement score; agent provider is `ollama` or `deterministic` (`VERITAS_AGENT_PROVIDER`) |
 | 7 | Desktop wrapper, Tier 2 twin, benchmark release | Large | *Planned Roadmap* |
 
 ---
@@ -137,7 +137,7 @@ You need to train the ML model yourself. The pipeline already supports it (`veri
 
 ## 8. Implemented Production Architecture & Feature Matrix
 
-The table below documents how the vision items were implemented across the Veritas codebase. **Caveat:** the web app does not yet call the research engine in `src/veritas/` (agent, verifier, trained baseline). Verdicts, claim checks, the monitor feed and the arena are computed by heuristics inside `web/scanner.py` and `web/server.py`; see the roadmap status column above. Wiring the real engine in is the main open item.
+The table below documents how the vision items were implemented across the Veritas codebase. The backend is the FastAPI app in `src/veritas/api/` (`web/server.py` only launches it). The arena, monitor and Explain-Why call the research engine through `src/veritas/api/engine.py`. When Ollama is not reachable the agent falls back to the deterministic stand-in and every response says so (`agent_is_simulacrum`).
 
 | Vision Feature | Architecture Component | Implementation Details |
 |---|---|---|

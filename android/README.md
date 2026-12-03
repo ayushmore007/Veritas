@@ -47,7 +47,7 @@ This Android project natively solves all mobile issues identified in `docs/web-a
 ### 1. Start the Veritas Backend Server
 On your host PC (inside `d:\Veritas`), start the backend server:
 ```bash
-python -m web.server --port 8000
+veritas-api --port 8000     # or: python web/server.py
 ```
 
 ### 2. Open in Android Studio

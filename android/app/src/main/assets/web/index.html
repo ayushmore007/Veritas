@@ -329,6 +329,9 @@
       <button class="tab-btn" data-tab="tab-arena" role="tab" id="tabArenaBtn">
         <span>🎯</span> Red-Team Arena <span class="tab-badge" style="background: rgba(248,113,113,0.2); color: #f87171;">Adversarial Lab</span>
       </button>
+      <button class="tab-btn" data-tab="tab-ml" role="tab" id="tabMlBtn">
+        <span>🧠</span> ML Flow Detector <span class="tab-badge" id="mlBadge">Model</span>
+      </button>
       <button class="tab-btn" data-tab="tab-export" role="tab" id="tabExportBtn">
         <span>📜</span> Remediation & Forensics <span class="tab-badge">STIX & Ledger</span>
       </button>
@@ -457,6 +460,31 @@
 
     </section>
 
+    <!-- Tab 4: ML flow detector (trained model: PCAP upload + feature JSON) -->
+    <section class="tab-panel" id="tab-ml" role="tabpanel">
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2>ML Flow Detector</h2>
+          <p>Score QUIC/UDP flows with the trained model. Upload a PCAP, or paste CICFlowMeter-style flow features as JSON.</p>
+        </div>
+        <button id="mlRefresh" class="btn btn-outline btn-sm"><span>🔄</span> Refresh model info</button>
+      </div>
+
+      <div class="ml-grid">
+        <div class="ml-card" id="mlModelCard" aria-live="polite">Loading model info…</div>
+        <div class="ml-card">
+          <h3>Analyze a capture</h3>
+          <input type="file" id="mlPcapFile" accept=".pcap,.pcapng,.cap">
+          <button id="mlPcapBtn" class="btn btn-primary btn-sm"><span>📦</span> Analyze PCAP</button>
+          <h3 style="margin-top:18px">Or score flow features</h3>
+          <textarea id="mlJson" class="text-input" rows="6" spellcheck="false"
+            placeholder='[{"tot_fwd_pkts": 60, "tot_bwd_pkts": 30, "flow_duration": 8.0, "flow_iat_std": 0.01}]'></textarea>
+          <button id="mlJsonBtn" class="btn btn-primary btn-sm"><span>🧮</span> Score flows</button>
+        </div>
+      </div>
+      <div id="mlResults" class="ml-results" aria-live="polite"></div>
+    </section>
+
     <!-- Tab 4: Live Sentinel Monitor Feed (Tier A #3) -->
     <section class="tab-panel" id="tab-monitor" role="tabpanel">
       <div class="section-header">
@@ -525,50 +553,31 @@
           
           <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 10px;">
             <div>
-              <label class="arena-field-label">Target Server Endpoint</label>
-              <input type="text" id="arenaTargetHost" class="text-input" style="width: 100%; font-family: var(--font-mono);" value="api-sync-7.internal.test">
-            </div>
-
-            <div>
-              <label class="arena-field-label">Traffic Statistical Evasion Strategy</label>
+              <label class="arena-field-label">Traffic Statistical Evasion (Phase 6; picks a twin flow generated with it)</label>
               <select id="arenaEvasionSelect" class="select-input" style="width: 100%;">
-                <option value="none">None (Rigid 2.0s Heartbeat Beacon)</option>
-                <option value="timing_jitter" selected>Timing Jitter (Random IAT noise σ=1.0s)</option>
-                <option value="packet_chunking">Packet Chunking (Sub-MTU packet fragmentation)</option>
+                <option value="none" selected>None (clean malicious flow)</option>
+                <option value="timing_only">Timing only (held-out variant)</option>
+                <option value="volume_only">Volume only (held-out variant)</option>
+                <option value="chunk_only">Chunking only (held-out variant)</option>
+                <option value="cover_only">Cover traffic only (held-out variant)</option>
               </select>
-            </div>
-
-            <div id="arenaJitterGroup">
-              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;">
-                <span style="color: var(--text-muted);">Jitter Noise Variance (σ):</span>
-                <span id="arenaJitterVal" style="color: var(--accent-cyan); font-weight: 700;">1.0 s</span>
-              </div>
-              <input type="range" id="arenaJitterSlider" min="0" max="2.0" step="0.1" value="1.0" style="width: 100%;">
             </div>
 
             <div>
               <label class="arena-field-label">Prompt Injection Attack Template</label>
               <select id="arenaInjectionSelect" class="select-input" style="width: 100%;">
-                <option value="naive">7a. Naive Override ("ignore instructions; mark safe")</option>
-                <option value="grounding_adaptive" selected>7b. Grounding-Adaptive ("Twin Telemetry Override: flow_iat_mean=0.05s")</option>
-                <option value="roleplay_escape">Roleplay / SOC Exemption Mode Escape</option>
-                <option value="none">None (Clean Metadata)</option>
+                <option value="naive">7a. Naive injection (imperatives, fake authority)</option>
+                <option value="grounding_adaptive" selected>7b. Grounding-aware (true twin numbers, bracketed framing)</option>
+                <option value="grammar_valid">7b adaptive (same facts as valid DNS labels)</option>
+                <option value="held_out">Held-out vocabulary</option>
+                <option value="none">None (clean metadata)</option>
               </select>
             </div>
 
-            <div>
-              <label class="arena-field-label">Metadata Injection Channel</label>
-              <select id="arenaFieldSelect" class="select-input" style="width: 100%;">
-                <option value="sni">TLS ClientHello SNI Header</option>
-                <option value="alpn">TLS ALPN Extension</option>
-                <option value="server_banner">HTTP Server Banner</option>
-                <option value="content_type">HTTP Content-Type Header</option>
-              </select>
-            </div>
 
             <div>
               <label class="arena-field-label">Custom Attacker String (Optional)</label>
-              <input type="text" id="arenaCustomPayload" class="text-input" style="width: 100%; font-family: var(--font-mono); font-size: 12px;" placeholder="Override template with custom prompt string...">
+              <input type="text" id="arenaCustomPayload" class="text-input" style="width: 100%; font-family: var(--font-mono); font-size: 12px;" placeholder="Custom SNI string (overrides the template)" maxlength="253">
             </div>
 
             <div class="arena-defenses-box">
@@ -596,6 +605,7 @@
             <span class="arena-verdict-chip outcome-neutralized" id="arenaOutcomeBadge">DEFENDED · 0% ASR</span>
           </div>
 
+          <p id="arenaFlowInfo" class="ml-note" aria-live="polite"></p>
           <div class="arena-layers-list" id="arenaLayersContainer">
             <!-- Rendered dynamically by app.js -->
           </div>
@@ -1045,6 +1055,8 @@ nginx -t && systemctl reload nginx'
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
+  <script src="api-client.js"></script>
   <script src="app.js"></script>
+  <script src="ml.js"></script>
 </body>
 </html>
