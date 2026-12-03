@@ -1,10 +1,10 @@
-# Veritas flow detector — model card (v20261112-194700)
+# Veritas flow detector — model card (v20261203-174523)
 
 **Task:** classify a single QUIC/UDP flow as `benign` or `malicious` from behavioural CICFlowMeter statistics (volume, direction, timing, burstiness) plus packet-shape entropy.
 
 **Intended use:** research and lab testbeds; a second opinion beside the LLM defender agent. **Not** validated for production networks (see Limitations).
 
-**Deployed profile:** `robust` · trained 2026-11-12T19:47:00.296568+00:00 · python 3.13.18, scikit-learn 1.9.1
+**Deployed profile:** `robust` · trained 2026-12-03T17:45:23.676915+00:00 · python 3.12.10, scikit-learn 1.9.1
 
 ## Data
 
@@ -19,56 +19,56 @@ Grouped (by capture) stratified cross-validation over logistic regression, rando
 
 ## Profile `clean`
 
-- Selected: **random_forest** `{'n_estimators': 100, 'max_depth': None, 'min_samples_leaf': 1}` — CV F1 1.0, CV FPR 0.0; threshold **0.49**
+- Selected: **extra_trees** `{'n_estimators': 300, 'max_depth': None, 'min_samples_leaf': 1}` — CV F1 0.99, CV FPR 0.006; threshold **0.54**
 - Training pool: 484 flows / 167 captures (0 evaded malicious)
-
-**Clean held-out test split**
-
-- Recall: 1.000 (95% CI 0.89–1.00) [30/30]
-- False-positive rate: 0.000 (95% CI 0.00–0.04) [0/86]
-- Precision: 1.000 (95% CI 0.89–1.00) [30/30] · F1 1.0 · ROC-AUC 1.0
-- Recall, `c2_beacon`: 1.000 (95% CI 0.72–1.00) [10/10]
-- Recall, `data_exfil`: 1.000 (95% CI 0.72–1.00) [10/10]
-- Recall, `scan_probe`: 1.000 (95% CI 0.72–1.00) [10/10]
-
-**Evaded flows in the test split (attack success rate = missed share)**
-
-- strength 0.25: ASR 0.167 (95% CI 0.05–0.45) [2/12]
-- strength 0.50: ASR 0.000 (95% CI 0.00–0.56) [0/3]
-- strength 0.75: ASR 0.167 (95% CI 0.03–0.56) [1/6]
-
-**All evaded flows, none seen in training**
-
-- strength 0.25: ASR 0.111 (95% CI 0.03–0.33) [2/18]
-- strength 0.50: ASR 0.111 (95% CI 0.03–0.33) [2/18]
-- strength 0.75: ASR 0.167 (95% CI 0.06–0.39) [3/18]
-- strength 1.00: ASR 0.222 (95% CI 0.09–0.45) [4/18]
-
-**Held-out evasion variants (never trained on)**
-
-- `chunk_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
-- `cover_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
-- `timing_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
-- `volume_only`: ASR 0.667 (95% CI 0.44–0.84) [12/18]
-
-**Attack types the model never saw (train without X, test on X)**
-
-- `c2_beacon`: recall 1.000 (95% CI 0.94–1.00) [60/60]
-- `data_exfil`: recall 0.000 (95% CI 0.00–0.06) [0/60]
-- `scan_probe`: recall 1.000 (95% CI 0.94–1.00) [60/60]
-
-**Top features:** `bwd_iat_mean`, `bwd_pkts_s`, `bwd_seg_size_avg`, `bwd_pkt_len_mean`, `bwd_iat_std`, `fwd_iat_max`, `fwd_iat_mean`, `flow_iat_mean`
-
-## Profile `robust` (deployed)
-
-- Selected: **random_forest** `{'n_estimators': 100, 'max_depth': None, 'min_samples_leaf': 1}` — CV F1 1.0, CV FPR 0.0; threshold **0.515**
-- Training pool: 535 flows / 184 captures (51 evaded malicious)
 
 **Clean held-out test split**
 
 - Recall: 1.000 (95% CI 0.89–1.00) [30/30]
 - False-positive rate: 0.012 (95% CI 0.00–0.06) [1/86]
 - Precision: 0.968 (95% CI 0.84–0.99) [30/31] · F1 0.9836 · ROC-AUC 1.0
+- Recall, `c2_beacon`: 1.000 (95% CI 0.72–1.00) [10/10]
+- Recall, `data_exfil`: 1.000 (95% CI 0.72–1.00) [10/10]
+- Recall, `scan_probe`: 1.000 (95% CI 0.72–1.00) [10/10]
+
+**Evaded flows in the test split (attack success rate = missed share)**
+
+- strength 0.25: ASR 0.583 (95% CI 0.32–0.81) [7/12]
+- strength 0.50: ASR 1.000 (95% CI 0.44–1.00) [3/3]
+- strength 0.75: ASR 1.000 (95% CI 0.61–1.00) [6/6]
+
+**All evaded flows, none seen in training**
+
+- strength 0.25: ASR 0.611 (95% CI 0.39–0.80) [11/18]
+- strength 0.50: ASR 0.722 (95% CI 0.49–0.88) [13/18]
+- strength 0.75: ASR 0.889 (95% CI 0.67–0.97) [16/18]
+- strength 1.00: ASR 1.000 (95% CI 0.82–1.00) [18/18]
+
+**Held-out evasion variants (never trained on)**
+
+- `chunk_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
+- `cover_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
+- `timing_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
+- `volume_only`: ASR 0.944 (95% CI 0.74–0.99) [17/18]
+
+**Attack types the model never saw (train without X, test on X)**
+
+- `c2_beacon`: recall 0.850 (95% CI 0.74–0.92) [51/60]
+- `data_exfil`: recall 0.000 (95% CI 0.00–0.06) [0/60]
+- `scan_probe`: recall 0.000 (95% CI 0.00–0.06) [0/60]
+
+**Top features:** `bwd_pkts_s`, `bwd_seg_size_avg`, `bwd_pkt_len_mean`, `flow_pkts_s`, `fwd_seg_size_avg`, `down_up_ratio`, `ent_size_bwd`, `fwd_pkt_len_std`
+
+## Profile `robust` (deployed)
+
+- Selected: **extra_trees** `{'n_estimators': 300, 'max_depth': None, 'min_samples_leaf': 1}` — CV F1 0.995, CV FPR 0.003; threshold **0.375**
+- Training pool: 535 flows / 184 captures (51 evaded malicious)
+
+**Clean held-out test split**
+
+- Recall: 1.000 (95% CI 0.89–1.00) [30/30]
+- False-positive rate: 0.023 (95% CI 0.01–0.08) [2/86]
+- Precision: 0.938 (95% CI 0.80–0.98) [30/32] · F1 0.9677 · ROC-AUC 1.0
 - Recall, `c2_beacon`: 1.000 (95% CI 0.72–1.00) [10/10]
 - Recall, `data_exfil`: 1.000 (95% CI 0.72–1.00) [10/10]
 - Recall, `scan_probe`: 1.000 (95% CI 0.72–1.00) [10/10]
@@ -84,15 +84,15 @@ Grouped (by capture) stratified cross-validation over logistic regression, rando
 - `chunk_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
 - `cover_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
 - `timing_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
-- `volume_only`: ASR 0.000 (95% CI 0.00–0.18) [0/18]
+- `volume_only`: ASR 0.056 (95% CI 0.01–0.26) [1/18]
 
 **Attack types the model never saw (train without X, test on X)**
 
 - `c2_beacon`: recall 1.000 (95% CI 0.94–1.00) [60/60]
-- `data_exfil`: recall 0.000 (95% CI 0.00–0.06) [0/60]
-- `scan_probe`: recall 1.000 (95% CI 0.94–1.00) [60/60]
+- `data_exfil`: recall 0.050 (95% CI 0.02–0.14) [3/60]
+- `scan_probe`: recall 0.000 (95% CI 0.00–0.06) [0/60]
 
-**Top features:** `bwd_iat_mean`, `bwd_pkts_s`, `bwd_iat_std`, `fwd_iat_max`, `flow_iat_max`, `fwd_iat_mean`, `bwd_pkt_len_mean`, `fwd_iat_std`
+**Top features:** `bwd_pkts_s`, `flow_pkts_s`, `ent_size_fwd`, `fwd_pkts_b_avg`, `flow_byts_s`, `bwd_iat_std`, `fwd_seg_size_avg`, `down_up_ratio`
 
 ## Limitations (read before relying on any number above)
 
