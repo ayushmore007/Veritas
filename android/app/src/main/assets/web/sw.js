@@ -3,11 +3,14 @@
  * Provides offline shell caching, background sync support, and network resilience.
  */
 
-const CACHE_NAME = 'veritas-sentinel-v1';
+const CACHE_NAME = 'veritas-sentinel-v2';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './theme.css',
+  './api-client.js',
+  './ml.js',
   './app.js',
   './manifest.webmanifest',
   './icon.svg'

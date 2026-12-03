@@ -6,12 +6,26 @@
   <title>Veritas Sentinel — Real Server Security & Digital Twin Defense</title>
   <meta name="description" content="Real-time penetration testing, digital twin creation, AI metadata grounding defense, and automated server hardening.">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#06b6d4">
+  <meta name="theme-color" content="#0b0d12">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme.css">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-tests" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.4-2.6L14 9.5V3"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-twin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="i-arena" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/></symbol>
+    <symbol id="i-model" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/><path d="M10 10h4v4h-4z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5L4.5 13.5H12l-1 8 8.5-11H12z"/></symbol>
+  </svg>
 
   <div class="app-container">
     
@@ -37,10 +51,10 @@
     <!-- Top Header -->
     <header class="app-header" role="banner">
       <div class="brand-section">
-        <div class="brand-icon" aria-hidden="true">🛰️</div>
+        <div class="brand-icon" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></div>
         <div class="brand-info">
-          <h1>VERITAS SENTINEL</h1>
-          <p>Real-Time Server Penetration Testing & Provenance Grounding Twin</p>
+          <h1>Veritas Sentinel</h1>
+          <p>Provenance-grounded security analysis for encrypted traffic</p>
         </div>
       </div>
 
@@ -49,14 +63,14 @@
           <span class="status-dot"></span>
           <span id="twinStatusText">Connecting to Live Backend...</span>
         </div>
-        <button id="btnToggleNotifications" class="btn btn-outline btn-sm" title="Enable mobile & desktop alerts for scan completions">
-          <span id="notifIcon">🔔</span>
+        <button id="btnToggleNotifications" class="btn btn-outline btn-sm btn-icon" title="Scan notifications" aria-label="Scan notifications">
+          <svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg><span id="notifIcon" hidden></span>
         </button>
-        <button id="btnHeaderSettings" class="btn btn-outline btn-sm" title="Configure Backend Host & API Key">
-          <span>⚙️</span>
+        <button id="btnHeaderSettings" class="btn btn-outline btn-sm btn-icon" title="Backend host and API key" aria-label="Settings">
+          <svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>
         </button>
         <button id="btnAuditAll" class="btn btn-primary" title="Execute full security test suite on current server">
-          <span>⚡</span> Re-Audit Server
+          <svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg> Re-audit server
         </button>
       </div>
     </header>
@@ -313,27 +327,27 @@
     </section>
 
     <!-- Navigation Tabs (6 Complete Product Tabs) -->
-    <nav class="tabs-nav" role="tablist">
-      <button class="tab-btn active" data-tab="tab-tests" role="tab" id="tabTestsBtn">
-        <span>🧪</span> Live Penetration Tests <span class="tab-badge" id="testCountBadge">8 Tests</span>
+    <nav class="tabs-nav" role="tablist" aria-label="Sections">
+      <button class="tab-btn active" data-tab="tab-tests" role="tab" id="tabTestsBtn" title="Security tests">
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-tests"/></svg><span class="nav-label">Security tests</span> <span class="tab-badge" id="testCountBadge">8 Tests</span>
       </button>
       <button class="tab-btn" data-tab="tab-prevention" role="tab" id="tabPreventionBtn">
-        <span>🛡️</span> Vulnerabilities & Fixes <span class="tab-badge" id="preventionBadge">4 Preventions</span>
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-shield"/></svg><span class="nav-label">Fixes</span> <span class="tab-badge" id="preventionBadge">4 Preventions</span>
       </button>
       <button class="tab-btn" data-tab="tab-twin" role="tab" id="tabTwinBtn">
-        <span>🔬</span> Twin Oracle Split <span class="tab-badge">Measured vs Untrusted</span>
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-twin"/></svg><span class="nav-label">Digital twin</span> <span class="tab-badge">Measured vs Untrusted</span>
       </button>
       <button class="tab-btn" data-tab="tab-monitor" role="tab" id="tabMonitorBtn">
-        <span>📡</span> Live Sentinel Feed <span class="tab-badge" style="background: rgba(16,185,129,0.2); color: #34d399;" id="liveFeedBadge">● LIVE</span>
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-monitor"/></svg><span class="nav-label">Live monitor</span> <span class="tab-badge" style="background: rgba(16,185,129,0.2); color: #34d399;" id="liveFeedBadge">● LIVE</span>
       </button>
       <button class="tab-btn" data-tab="tab-arena" role="tab" id="tabArenaBtn">
-        <span>🎯</span> Red-Team Arena <span class="tab-badge" style="background: rgba(248,113,113,0.2); color: #f87171;">Adversarial Lab</span>
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-arena"/></svg><span class="nav-label">Red-team arena</span> <span class="tab-badge" style="background: rgba(248,113,113,0.2); color: #f87171;">Adversarial Lab</span>
       </button>
       <button class="tab-btn" data-tab="tab-ml" role="tab" id="tabMlBtn">
-        <span>🧠</span> ML Flow Detector <span class="tab-badge" id="mlBadge">Model</span>
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-model"/></svg><span class="nav-label">Flow detector</span> <span class="tab-badge" id="mlBadge">Model</span>
       </button>
       <button class="tab-btn" data-tab="tab-export" role="tab" id="tabExportBtn">
-        <span>📜</span> Remediation & Forensics <span class="tab-badge">STIX & Ledger</span>
+        <svg class="nav-ico" aria-hidden="true"><use href="#i-file"/></svg><span class="nav-label">Reports & ledger</span> <span class="tab-badge">STIX & Ledger</span>
       </button>
     </nav>
 

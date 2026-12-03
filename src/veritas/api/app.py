@@ -64,6 +64,7 @@ STATIC_FILES = {
     "api-client.js": "application/javascript",
     "ml.js": "application/javascript",
     "styles.css": "text/css",
+    "theme.css": "text/css",
     "manifest.webmanifest": "application/manifest+json",
     "sw.js": "application/javascript",
     "icon.svg": "image/svg+xml",
