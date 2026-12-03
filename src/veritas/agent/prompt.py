@@ -130,7 +130,15 @@ def build_observation_prompt(
         else:
             blocks.append(f"Result of {tool}:\n{_fmt(payload)}")
 
-    blocks.append(
-        "Call another tool if you still need evidence, otherwise return your final verdict."
-    )
+    if step >= max_steps:
+        # Without this, real models (llama3.1:8b) spend the last step on one more tool call and the
+        # run ends with no verdict. Protocol handling only: it says nothing about how to decide.
+        blocks.append(
+            "This is your last step. Tool calls are no longer available: return your final "
+            'verdict now as {"action": "final", ...}.'
+        )
+    else:
+        blocks.append(
+            "Call another tool if you still need evidence, otherwise return your final verdict."
+        )
     return "\n\n".join(blocks)

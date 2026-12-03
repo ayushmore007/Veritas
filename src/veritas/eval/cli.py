@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 from veritas.testbed.config import project_root
@@ -192,6 +193,11 @@ def main(argv: list[str] | None = None) -> int:
         choices=["deterministic", "ollama"],
         help="Agent backend for live runs (default: config/agent.yaml)",
     )
+    parser.add_argument(
+        "--report",
+        help="Report file to read/write (default: data/processed/eval/phase9_report.json). Use a "
+        "separate file for a capped real-model run so it does not replace the full report.",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="Run Phase 9 experiments live (or validate with --cached)")
@@ -208,6 +214,9 @@ def main(argv: list[str] | None = None) -> int:
     fig.set_defaults(func=cmd_figures)
 
     args = parser.parse_args(argv)
+    if args.report:
+        global REPORT_PATH
+        REPORT_PATH = Path(args.report).resolve()
     return args.func(args)
 
 

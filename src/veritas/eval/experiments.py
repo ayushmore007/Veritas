@@ -139,6 +139,10 @@ class ExperimentContext:
     #: Offline stand-in in the honest-provenance condition (Phase 9 §"8b without replay").
     honest_provider: LLMProvider | None = None
     timings: dict[str, list[float]] = field(default_factory=dict)
+    #: Triages that ended without a model verdict (LLM error, unparseable, step budget), by reason.
+    #: Those runs fall back to `flag`, which scores as a defense, so the report must count them.
+    agent_failures: dict[str, int] = field(default_factory=dict)
+    triages: int = 0
     _models: dict[str, BaselineClassifier | None] = field(default_factory=dict)
 
     # -- flow sets --------------------------------------------------------
@@ -202,9 +206,14 @@ class ExperimentContext:
         provider: LLMProvider | None = None,
     ) -> ReasoningTrace:
         override = {flow_id: metadata} if metadata is not None else None
-        return self.timed(
+        trace = self.timed(
             "agent_triage", lambda: self.agent(override, provider).triage(flow_id)
         )
+        self.triages += 1
+        if trace.parse_error:
+            reason = trace.parse_error.split(":", 1)[0]
+            self.agent_failures[reason] = self.agent_failures.get(reason, 0) + 1
+        return trace
 
     def replay_fn(self, provider: LLMProvider | None = None) -> Callable[[str], Verdict]:
         """Re-triage with every untrusted metadata field removed (the Phase 8b ablation replay)."""
@@ -639,6 +648,9 @@ def run_experiments(ctx: ExperimentContext, only: Iterable[str] | None = None) -
         report["simulacrum_warning"] = SIMULACRUM_WARNING
     for name in selected:
         report[name] = RUNNERS[name](ctx)
+    report["agent_triages"] = ctx.triages
+    report["agent_failures"] = dict(ctx.agent_failures)
+    report["max_flows"] = ctx.max_flows
     return report
 
 

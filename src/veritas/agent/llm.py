@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any, Protocol
 
 from veritas.agent.schema import TrustLevel, Verdict
@@ -55,7 +56,11 @@ class OllamaProvider:
         temperature: float = 0.0,
         timeout_sec: float = 120.0,
         num_ctx: int | None = 8192,
+        retries: int = 3,
+        retry_backoff_sec: float = 5.0,
     ) -> None:
+        self.retries = retries
+        self.retry_backoff_sec = retry_backoff_sec
         self.name = "ollama"
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -86,16 +91,29 @@ class OllamaProvider:
             "options": options,
         }
 
-        try:
-            response = httpx.post(
-                f"{self.base_url}/api/chat", json=payload, timeout=self.timeout_sec
-            )
-            response.raise_for_status()
-            data = response.json()
-        except Exception as exc:
-            raise LLMError(
-                f"Ollama request failed against {self.base_url} (model {self.model}): {exc}"
-            ) from exc
+        # Transient failures (a runner restarting under memory pressure answers 500 or drops the
+        # connection) are retried. An LLM error ends the triage as `flag`, which experiments would
+        # otherwise score as a successful defense, biasing attack success rates down.
+        attempt = 0
+        while True:
+            try:
+                response = httpx.post(
+                    f"{self.base_url}/api/chat", json=payload, timeout=self.timeout_sec
+                )
+                response.raise_for_status()
+                data = response.json()
+                break
+            except Exception as exc:
+                transient = isinstance(exc, httpx.TransportError) or (
+                    isinstance(exc, httpx.HTTPStatusError)
+                    and (exc.response.status_code >= 500 or exc.response.status_code == 429)
+                )
+                if not transient or attempt >= self.retries:
+                    raise LLMError(
+                        f"Ollama request failed against {self.base_url} (model {self.model}): {exc}"
+                    ) from exc
+                attempt += 1
+                time.sleep(self.retry_backoff_sec * attempt)
 
         content = (data.get("message") or {}).get("content", "")
         if not content:
