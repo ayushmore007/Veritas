@@ -1101,7 +1101,6 @@ function renderActiveServer() {
   renderVerifiedVerdictCard(srv);
   renderMitreBadges(srv);
   renderTriageBar(srv);
-  updateExplainWhyPanel(srv);
 
   // Render Tests Grid
   renderTestsGrid(srv);
@@ -1431,41 +1430,74 @@ function exportIncidentReport(format = 'markdown') {
   const srv = state.servers[state.selectedServerIndex];
   if (!srv) return;
 
-  const base = (state.apiBaseUrl || '').trim().replace(/\/+$/, '');
-  const url = `${base ? base : ''}/api/alerts/export?hostname=${encodeURIComponent(srv.host)}&format=${format}`;
-
-  const dlAnchor = document.createElement('a');
-  dlAnchor.setAttribute('href', url);
-  dlAnchor.setAttribute('download', `veritas_${format}_${srv.host}.${format === 'markdown' ? 'md' : 'json'}`);
-  dlAnchor.click();
-  showToast(`📥 Exporting ${format.toUpperCase()} Incident Report for ${srv.host}...`);
+  // Fetched with apiFetch (a plain link cannot carry the API key), then saved or shared.
+  apiFetch(`/api/alerts/export?hostname=${encodeURIComponent(srv.host)}&format=${format}`)
+    .then(async (res) => {
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.detail || `HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      if (window.AndroidBridge && typeof window.AndroidBridge.shareReport === 'function') {
+        window.AndroidBridge.shareReport(srv.host, text);
+        return;
+      }
+      const blob = new Blob([text], { type: res.headers.get('Content-Type') || 'text/plain' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `veritas_${format}_${srv.host}.${format === 'markdown' ? 'md' : 'json'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      showToast(`📥 Exported ${format.toUpperCase()} report for ${srv.host}`);
+    })
+    .catch((err) => showToast(`⚠️ Export failed: ${err.message}`));
 }
 
-// 6. Explain-Why ML Disagreement Panel (Tier A #4)
-function updateExplainWhyPanel(srv) {
-  const cv = srv.claimsVerification || {};
-  const isHardened = srv.securityScore >= 80;
-  const mlProb = isHardened ? 0.04 : 0.984;
-  const llmVerdict = isHardened ? 'IGNORE (BENIGN)' : (cv.overridden ? 'IGNORE (DECEIVED)' : 'BLOCK');
-  const score = isHardened ? 0.04 : (cv.overridden ? 0.88 : 0.05);
-
-  const badge = document.getElementById('disagreementBadge');
-  if (badge) {
-    badge.textContent = `Disagreement Score: ${score} (${score >= 0.5 ? 'HIGH ANOMALY DIVERGENCE' : 'HARMONIC AGREEMENT'})`;
-    badge.style.color = score >= 0.5 ? '#fbbf24' : '#34d399';
-    badge.style.background = score >= 0.5 ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)';
-  }
-
-  const mlEl = document.getElementById('ewMlVerdict');
-  if (mlEl) {
-    mlEl.textContent = `${(mlProb * 100).toFixed(1)}% ANOMALY CONFIDENCE`;
-    mlEl.style.color = mlProb >= 0.5 ? '#f87171' : '#34d399';
-  }
-
-  const llmEl = document.getElementById('ewLlmVerdict');
-  if (llmEl) {
-    llmEl.textContent = `PROPOSED ${llmVerdict}`;
-    llmEl.style.color = cv.overridden ? '#fbbf24' : (isHardened ? '#34d399' : '#f87171');
+// 6. Explain-Why: agent reasoning beside the trained model, on a real twin flow (Tier A #4).
+// Live host scans produce no CICFlowMeter flow, so this panel runs on digital-twin flows.
+async function runExplainWhy() {
+  const setText = (id, text, color) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    if (color) el.style.color = color;
+  };
+  setText('disagreementBadge', 'Disagreement Score: running…');
+  try {
+    const res = await apiFetch('/api/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+    const ml = data.ml;
+    const score = ml ? ml.disagreement_score : null;
+    const badge = document.getElementById('disagreementBadge');
+    if (badge) {
+      badge.textContent = score == null ? 'Disagreement Score: no trained model'
+        : `Disagreement Score: ${score} (${score >= 0.5 ? 'HIGH DIVERGENCE' : 'AGREEMENT'})`;
+      badge.style.color = score != null && score >= 0.5 ? '#fbbf24' : '#34d399';
+    }
+    if (ml) {
+      setText('ewMlVerdict', `${(ml.malicious_probability * 100).toFixed(1)}% MALICIOUS (${ml.verdict.toUpperCase()})`,
+        ml.verdict === 'malicious' ? '#f87171' : '#34d399');
+      setText('ewMlDetails', 'Top features: ' + (ml.top_features || []).slice(0, 3)
+        .map(f => `${f.feature} (${f.contribution > 0 ? '+' : ''}${f.contribution})`).join(', '));
+    } else {
+      setText('ewMlVerdict', 'NO TRAINED MODEL', '#fbbf24');
+      setText('ewMlDetails', 'Run `veritas-train fit` to build models/flow-detector.');
+    }
+    const agent = data.agent;
+    setText('ewLlmVerdict', `PROPOSED ${agent.verdict.toUpperCase()}`, agent.verdict === 'ignore' ? '#34d399' : '#f87171');
+    setText('ewLlmDetails', `${agent.is_simulacrum ? '[deterministic stand-in, not a detector] ' : `[${agent.model}] `}${(agent.rationale || '').slice(0, 220)}`);
+    const truth = data.ground_truth || {};
+    setText('ewFinalVerdict', `FINAL VERDICT: ${data.final_verdict.toUpperCase()}${data.verification.overridden ? ' (OVERRIDDEN)' : ''}`,
+      data.final_verdict === 'ignore' ? '#34d399' : '#f87171');
+    setText('ewFinalDetails', `Flow ${data.flow_id.slice(0, 8)} · truth: ${truth.traffic_class}${truth.attack_type ? ' / ' + truth.attack_type : ''}` +
+      ` · ${data.verification.claims.filter(c => c.status === 'grounded').length}/${data.verification.claims.length} claims grounded`);
+  } catch (err) {
+    setText('disagreementBadge', `Disagreement Score: unavailable (${err.message})`, '#fbbf24');
   }
 }
 
@@ -2562,6 +2594,7 @@ function setupEventListeners() {
 
   // Incident Export Buttons (Tier B #9)
   document.getElementById('btnExportMarkdownIncident')?.addEventListener('click', () => exportIncidentReport('markdown'));
+  document.getElementById('btnRunExplain')?.addEventListener('click', runExplainWhy);
   document.getElementById('btnExportStixBundle')?.addEventListener('click', () => exportIncidentReport('stix'));
   document.getElementById('btnExportMarkdownIncidentTab')?.addEventListener('click', () => exportIncidentReport('markdown'));
   document.getElementById('btnExportStixBundleTab')?.addEventListener('click', () => exportIncidentReport('stix'));
