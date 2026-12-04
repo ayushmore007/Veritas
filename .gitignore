@@ -38,3 +38,12 @@ references/
 # OS
 Thumbs.db
 .DS_Store
+
+# Editor and tool config
+.cursor/
+.idea/
+.vscode/
+
+# Build output
+*.apk
+*.aab

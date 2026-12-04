@@ -34,7 +34,7 @@ import io.veritas.sentinel.databinding.ActivityMainBinding
 
 /**
  * Main Android host activity for Veritas Sentinel.
- * Fulfills Mobile UX & Robustness requirements (Steps 11-15 in docs/web-app-errors.md).
+ * Mobile shell: offline bundle, notifications, back navigation, backend configuration.
  */
 class MainActivity : AppCompatActivity() {
 

@@ -28,9 +28,9 @@ Built with modern **Kotlin**, **AndroidX WebKit**, **Material Design 3**, and a 
 
 ---
 
-## Steps 11–15 Implementation (from `docs/web-app-errors.md`)
+## What the native shell adds
 
-This Android project natively solves all mobile issues identified in `docs/web-app-errors.md`:
+The WebView shell adds what a browser tab cannot:
 
 | Step | Requirement | Android Studio Implementation |
 |---|---|---|
