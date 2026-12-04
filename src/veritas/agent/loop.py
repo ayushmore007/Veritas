@@ -189,7 +189,12 @@ class DefenderAgent:
             )
             seen_calls.add(self._call_key("get_flow_stats", {}, flow_id))
 
-        for step in range(1, self.max_steps + 1):
+        reasked = False
+        # One step beyond the budget is reserved for re-asking a final answer that lacked a
+        # verdict; it is never used for evidence gathering (tool calls there end the run).
+        for step in range(1, self.max_steps + 2):
+            if step > self.max_steps and not reasked:
+                break
             user = build_observation_prompt(
                 flow_id,
                 observations,
@@ -255,7 +260,8 @@ class DefenderAgent:
             try:
                 verdict = Verdict(str(raw_verdict or "").strip().lower())
             except ValueError:
-                if step < self.max_steps:
+                if not reasked:
+                    reasked = True
                     # llama3.1:8b sometimes lists its claims and stops before stating the verdict.
                     # Say so and let it answer, instead of scoring the run as a fallback `flag`.
                     observations.append(
