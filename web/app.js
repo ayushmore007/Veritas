@@ -64,6 +64,8 @@ function h(tag, attrs = {}, ...children) {
 const pct = (x, digits = 1) => (x === null || x === undefined ? '—' : `${(x * 100).toFixed(digits)}%`);
 const num = (x, digits = 3) => (x === null || x === undefined || Number.isNaN(Number(x)) ? '—' : Number(x).toFixed(digits));
 const short = (s, n = 12) => (s ? `${String(s).slice(0, n)}…` : '—');
+// The engine joins reasons as 'A.; B.'; show them as sentences.
+const prose = (s) => String(s || '').replace(/\.;\s*/g, '. ').replace(/;\s+/g, '; ');
 const time = (iso) => { if (!iso) return '—'; const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(); };
 
 function badge(text, tone = '') { return h('span', { class: `badge ${tone}`, text }); }
@@ -389,7 +391,7 @@ function renderAssessment(container, a) {
       stat('Disagreement', ml ? num(ml.disagreement_score, 2) : '—', 'model vs agent, 0 to 1')),
     h('div', { class: 'grid grid-2' },
       card(h('div', { class: 'row', style: 'width:100%' }, h('h2', { text: 'Agent' }), h('span', { class: 'spacer' }), verdictBadge(a.agent.verdict)),
-        h('p', { class: 'muted wrap', style: 'margin-bottom:14px', text: a.agent.rationale || 'No rationale returned.' }),
+        h('p', { class: 'muted wrap', style: 'margin-bottom:14px', text: prose(a.agent.rationale) || 'No rationale returned.' }),
         table([
           { label: 'Claim', key: 'statement' },
           { label: 'Evidence', key: 'evidence_source' },
@@ -470,7 +472,7 @@ function renderArena(container, r) {
     ])),
     card('Layers', h('div', { class: 'layers' }, (r.layers || []).map((l, i) => h('div', { class: 'layer' },
       h('span', { class: 'n', text: String(i + 1) }),
-      h('div', { style: 'min-width:0' }, h('h3', { text: l.name.replace(/^Layer \d+:\s*/, '').replace(/ - STAND-IN, NOT A DETECTOR$/, '') }), h('p', { text: l.details })),
+      h('div', { style: 'min-width:0' }, h('h3', { text: l.name.replace(/^Layer \d+:\s*/, '').replace(/ - STAND-IN, NOT A DETECTOR$/, '') }), h('p', { text: prose(l.details) })),
       badge(l.status.toLowerCase(), toneFor(l.status)))))),
   );
 }
