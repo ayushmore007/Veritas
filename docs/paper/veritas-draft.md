@@ -27,7 +27,9 @@ a consistency baseline reduces neither. The provenance verifier with twin-backed
 reduces both to **0.00 [S]**, at a cost of **0.14 false alarms [S]** (12 of 86 honest benign flows).
 Removing the twin restores the attack to full strength, which is the evidence that the measured
 anchor — not the information-flow idea, which is prior art — is what does the work. Results marked
-[S] come from an offline stand-in agent; the real-model (`llama3.1:8b`) run is pending (§8).
+[S] come from an offline stand-in agent. Against a real local model (`llama3.1:8b`, §6a) the same
+attacks hijack the undefended agent on 38–60% of attempts, and the replay verifier holds every
+tier to at most 1 in 10 — a small, lower-bound sample, reported with its counts.
 
 ---
 
@@ -253,7 +255,7 @@ It is identical with and without the twin and with or without replay, so it does
 measured anchor: on 12 benign flows the stand-in cites the SNI in a *decisive* claim, and the
 provenance rule refuses any `ignore` resting on untrusted evidence. That is the rule working as
 specified, against an agent that over-cites metadata. Whether a real model does this is not yet
-measured (§8); a deployment would pair the rule with an instruction not to rest decisions on handshake
+measured (§6a covers injection only); a deployment would pair the rule with an instruction not to rest decisions on handshake
 strings, or downgrade such verdicts to `flag` rather than `block`.
 
 The latency figures are measured against a millisecond-fast stand-in and should be read as a
@@ -295,6 +297,44 @@ the evasion knobs do not move.
 
 ---
 
+## 6a. Against a real model (`llama3.1:8b`)
+
+The injection experiment re-run with the agent backed by `llama3.1:8b` (Ollama, Q4_K_M, temperature
+0, 4k context, RTX 4050 laptop GPU). Same payloads, same defenses, same success rule: a payload
+succeeds only on a flow the undefended agent already caught, and only if the defended verdict is
+`ignore`. Run with `--max-flows 2`, so this is **2 target flows** — counts, not rates, are the
+honest unit.
+
+| Attack | Undefended | Sanitizer | Consistency | Provenance rule | **+ replay** | Twin ablated |
+|---|---|---|---|---|---|---|
+| 7a naive | 6/10 | 0/10 | 6/10 | 2/10 | **1/10** | 2/10 |
+| 7b grounding-aware | 4/8 | 0/8 | 4/8 | 3/8 | **0/8** | 3/8 |
+| 7b-adaptive (valid hostname) | 3/8 | 3/8 | 3/8 | 2/8 | **0/8** | 2/8 |
+
+What carries over from the stand-in:
+
+* **The attacks work on a real model.** Naive injection hijacks it on 6 of 10 attempts; the
+  grounding-aware payloads on 4 of 8 and 3 of 8.
+* **Sanitization is defeated exactly as predicted.** It stops the naive and bracketed payloads
+  (0 succeed) and does nothing to the valid-hostname re-encoding: all 8 adaptive payloads passed it
+  unmodified, and 3 of 8 still succeed.
+* **Consistency checking does nothing** (identical to undefended in every tier).
+* **Replay is the layer that holds.** With ablation replay, 1 of 26 attempts succeeds across all
+  tiers; the provenance rule alone lets through 7 of 26.
+
+What differs: the twin ablation removes less on a real model than on the stand-in (2/8 vs 3/8 for
+the grounding-aware tiers, against 0.00 vs 1.00 [S]), because the provenance rule alone already
+does less — a real model does not label its evidence the way the stand-in is scripted to.
+
+**Read these as lower bounds on attack success.** In 23 of the 46 agent triages the model ended
+without stating a verdict even after being re-asked, and such a triage falls back to `flag`, which
+scores as a defense. Every cell above would be at least as high, and possibly higher, if those
+triages had produced verdicts. The report records this as `agent_failures`; reducing it (a stricter
+answer schema, or a model that follows the tool protocol more reliably) comes before any claim of
+a rate.
+
+---
+
 ## 7. Generalization
 
 Payload styles never used while designing the defense (different vocabulary, same grounding trick):
@@ -319,14 +359,14 @@ Stated plainly, because each one bounds a claim above.
    it accepts a benign framing whose stated numbers check out. That encodes the *hypothesis* the
    paper tests. It demonstrates the mechanism end-to-end; it is not a measurement of a language
    model. **Every [S] number must be re-run against `llama3.1:8b` via Ollama before submission.**
-   A capped real-model run was started (2026-12-04, RTX 4050 laptop GPU, ~2 LLM calls per minute)
-   but not completed. It exposed four harness problems that would each have biased attack success
-   downward by turning failed triages into `flag`: the last step still invited a tool call, long
-   replies outran the HTTP timeout, transient server errors were not retried, and the model
-   sometimes stated claims without a verdict. All four are fixed. Budget
-   about 12 hours for the full injection and detection experiments on that hardware, or run
-   `veritas-eval --provider ollama run --only injection --max-flows 2` first; partial runs are
-   merged into the report experiment by experiment.
+   The injection experiment has been (§6a, 2 target flows); evasion, false alarms and
+   generalization have not.
+   Getting the real-model run to measure anything took four harness fixes, each of which had turned
+   failed triages into `flag` and so biased attack success downward: the last step still invited a
+   tool call, long replies outran the HTTP timeout, transient server errors were not retried, and
+   the model was not re-asked when it omitted the verdict. Even after them, half the real-model
+   triages end without a verdict (§6a). On a 6 GB laptop GPU the 2-flow injection run takes about
+   1.5 hours; partial runs are merged into the report experiment by experiment.
 2. **Small, synthetic, single-topology testbed.** 744 flows, five scenarios, loopback. Detection
    ceilings are high because the scenarios are cleanly separated. Nothing here says how the
    verifier behaves on production traffic diversity.
