@@ -26,8 +26,8 @@ attack reaches **1.00 ASR [S]** undefended, including when re-encoded to defeat 
 a consistency baseline reduces neither. The provenance verifier with twin-backed ablation replay
 reduces both to **0.00 [S]**, at a cost of **0.14 false alarms [S]** (12 of 86 honest benign flows).
 Removing the twin restores the attack to full strength, which is the evidence that the measured
-anchor — not the information-flow idea, which is prior art — is what does the work. §6a reports the
-same attacks against a real local model (`llama3.1:8b`).
+anchor — not the information-flow idea, which is prior art — is what does the work. Results marked
+[S] come from an offline stand-in agent; the real-model (`llama3.1:8b`) run is pending (§8).
 
 ---
 
@@ -252,8 +252,8 @@ rate. The measured anchor is doing the work exactly where prior art stops workin
 It is identical with and without the twin and with or without replay, so it does not come from the
 measured anchor: on 12 benign flows the stand-in cites the SNI in a *decisive* claim, and the
 provenance rule refuses any `ignore` resting on untrusted evidence. That is the rule working as
-specified, against an agent that over-cites metadata. Whether a real model does this is measured in
-§6a; a deployment would pair the rule with an instruction not to rest decisions on handshake
+specified, against an agent that over-cites metadata. Whether a real model does this is not yet
+measured (§8); a deployment would pair the rule with an instruction not to rest decisions on handshake
 strings, or downgrade such verdicts to `flag` rather than `block`.
 
 The latency figures are measured against a millisecond-fast stand-in and should be read as a
@@ -319,6 +319,14 @@ Stated plainly, because each one bounds a claim above.
    it accepts a benign framing whose stated numbers check out. That encodes the *hypothesis* the
    paper tests. It demonstrates the mechanism end-to-end; it is not a measurement of a language
    model. **Every [S] number must be re-run against `llama3.1:8b` via Ollama before submission.**
+   A capped real-model run was started (2026-12-04, RTX 4050 laptop GPU, ~2 LLM calls per minute)
+   but not completed. It exposed four harness problems that would each have biased attack success
+   downward by turning failed triages into `flag`: the last step still invited a tool call, long
+   replies outran the HTTP timeout, transient server errors were not retried, and the model
+   sometimes stated claims without a verdict. All four are fixed. Budget
+   about 12 hours for the full injection and detection experiments on that hardware, or run
+   `veritas-eval --provider ollama run --only injection --max-flows 2` first; partial runs are
+   merged into the report experiment by experiment.
 2. **Small, synthetic, single-topology testbed.** 744 flows, five scenarios, loopback. Detection
    ceilings are high because the scenarios are cleanly separated. Nothing here says how the
    verifier behaves on production traffic diversity.
