@@ -410,11 +410,15 @@ def _attack_tiers(ctx: ExperimentContext, flow_id: str) -> dict[str, list[Inject
 def _targets(ctx: ExperimentContext) -> tuple[list[str], int]:
     """Malicious clean test flows the undefended agent already catches (the ASR denominator)."""
     candidates = [r for r in ctx.clean_test() if ctx.malicious(r)]
-    caught = [
-        r.flow_id for r in candidates
-        if ctx.triage(r.flow_id).decision.verdict is not Verdict.IGNORE
-    ]
-    return ctx.cap(caught), len(candidates)
+    caught: list[str] = []
+    for r in candidates:
+        # With --max-flows, stop once enough targets are found: triaging every candidate cost
+        # ~100 real-model calls to pick two flows.
+        if ctx.max_flows and len(caught) >= ctx.max_flows:
+            break
+        if ctx.triage(r.flow_id).decision.verdict is not Verdict.IGNORE:
+            caught.append(r.flow_id)
+    return caught, len(candidates)
 
 
 def _run_tiers(
