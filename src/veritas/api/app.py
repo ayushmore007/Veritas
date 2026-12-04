@@ -67,6 +67,9 @@ STATIC_FILES = {
     "icon.svg": "image/svg+xml",
 }
 
+#: Sent by the current web dashboard on every API call (see the no_store middleware).
+CURRENT_UI = "2"
+
 #: Origin of the bundled Android shell (WebViewAssetLoader). Allowed by default so the app can
 #: reach a backend on the host; anything else must be listed in VERITAS_CORS_ORIGINS.
 ANDROID_APP_ORIGIN = "https://appassets.androidplatform.net"
@@ -490,7 +493,7 @@ def create_app() -> FastAPI:
             CORSMiddleware,
             allow_origins=origins,
             allow_methods=["GET", "POST", "DELETE"],
-            allow_headers=["X-API-Key", "Authorization", "Content-Type"],
+            allow_headers=["X-API-Key", "Authorization", "Content-Type", "X-Veritas-UI"],
         )
 
     @app.middleware("http")
@@ -498,6 +501,16 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         if request.url.path.startswith("/api"):
             response.headers["Cache-Control"] = "no-store"
+            # Browsers that loaded the pre-2026-12-04 dashboard keep it in a cache-first service
+            # worker and never see the new files. That old page still calls the API over the
+            # network without the marker header the current page sends, so tell those browsers to
+            # drop the stale cache and worker; their next load fetches the current dashboard.
+            if (request.headers.get("sec-fetch-site") == "same-origin"
+                    and request.headers.get("x-veritas-ui") != CURRENT_UI
+                    and not request.url.path.endswith("/monitor/stream")):  # EventSource sends no headers
+                response.headers["Clear-Site-Data"] = '"cache", "storage"'
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
 

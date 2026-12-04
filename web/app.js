@@ -20,7 +20,8 @@ class ApiError extends Error {
 }
 
 async function api(path, { method = 'GET', body, form } = {}) {
-  const headers = {};
+  // Marks this as the current dashboard; without it the server clears an outdated cached one.
+  const headers = { 'X-Veritas-UI': '2' };
   if (settings.key) headers['X-API-Key'] = settings.key;
   let payload;
   if (form) payload = form;
