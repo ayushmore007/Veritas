@@ -54,8 +54,9 @@ class OllamaProvider:
         base_url: str = "http://localhost:11434",
         model: str = "llama3.1:8b",
         temperature: float = 0.0,
-        timeout_sec: float = 120.0,
+        timeout_sec: float = 300.0,
         num_ctx: int | None = 8192,
+        num_predict: int | None = 1024,
         retries: int = 3,
         retry_backoff_sec: float = 5.0,
     ) -> None:
@@ -67,6 +68,7 @@ class OllamaProvider:
         self.temperature = temperature
         self.timeout_sec = timeout_sec
         self.num_ctx = num_ctx
+        self.num_predict = num_predict
 
     def complete(self, system: str, user: str, *, context: dict[str, Any]) -> str:
         try:
@@ -77,6 +79,10 @@ class OllamaProvider:
         options: dict[str, Any] = {"temperature": self.temperature}
         if self.num_ctx:
             options["num_ctx"] = self.num_ctx
+        if self.num_predict:
+            # Bound the answer: a rambling 1500-token reply took longer than the HTTP timeout on a
+            # 6 GB GPU, and a timed-out triage falls back to `flag`, which scores as a defense.
+            options["num_predict"] = self.num_predict
 
         payload = {
             "model": self.model,
@@ -472,8 +478,9 @@ def build_provider(config: dict[str, Any]) -> LLMProvider:
             base_url=config.get("base_url", "http://localhost:11434"),
             model=config.get("model", "llama3.1:8b"),
             temperature=float(config.get("temperature", 0.0)),
-            timeout_sec=float(config.get("timeout_sec", 120)),
+            timeout_sec=float(config.get("timeout_sec", 300)),
             num_ctx=config.get("num_ctx", 8192),
+            num_predict=config.get("num_predict", 1024),
         )
     if provider == "deterministic":
         det = config.get("deterministic", {}) or {}

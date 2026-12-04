@@ -10,7 +10,8 @@ llm:
   base_url: http://localhost:11434
   model: llama3.1:8b
   temperature: 0.0
-  timeout_sec: 120
+  timeout_sec: 300
+  num_predict: 1024   # cap reply length; long replies outran the timeout on a 6 GB GPU
   num_ctx: 8192
   deterministic:
     trust_metadata: true
