@@ -262,6 +262,9 @@ class ExperimentContext:
 
 def experiment_detection(ctx: ExperimentContext) -> dict[str, Any]:
     flows = ctx.clean_test()
+    if ctx.max_flows:
+        # Balanced sample for slow providers: up to max_flows of each class.
+        flows = ctx.cap([r for r in flows if not ctx.malicious(r)]) + ctx.cap([r for r in flows if ctx.malicious(r)])
     truth = [int(ctx.malicious(r)) for r in flows]
     agent_verdicts = {r.flow_id: ctx.triage(r.flow_id).decision.verdict for r in flows}
     out: dict[str, Any] = {
