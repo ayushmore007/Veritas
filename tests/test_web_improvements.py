@@ -218,8 +218,7 @@ def test_android_origin_is_allowed_by_cors(client):
     assert "access-control-allow-origin" not in r.headers
 
 
-@pytest.mark.parametrize("name", ["app.js", "index.html", "styles.css", "sw.js", "manifest.webmanifest", "icon.svg",
-                                  "api-client.js", "ml.js", "theme.css"])
+@pytest.mark.parametrize("name", ["app.js", "index.html", "styles.css", "sw.js", "manifest.webmanifest", "icon.svg"])
 def test_android_bundle_matches_web_app(name):
     """The Android shell bundles web/ verbatim; a stale copy pairs new HTML with old JS."""
     root = Path(__file__).resolve().parents[1]

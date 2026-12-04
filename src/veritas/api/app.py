@@ -61,10 +61,7 @@ TWIN_DB = ROOT / "data" / "processed" / "twin" / "twin.db"
 #: Python source that has no business being downloadable.
 STATIC_FILES = {
     "app.js": "application/javascript",
-    "api-client.js": "application/javascript",
-    "ml.js": "application/javascript",
     "styles.css": "text/css",
-    "theme.css": "text/css",
     "manifest.webmanifest": "application/manifest+json",
     "sw.js": "application/javascript",
     "icon.svg": "image/svg+xml",
