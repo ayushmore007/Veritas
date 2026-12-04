@@ -326,6 +326,11 @@ What differs: the twin ablation removes less on a real model than on the stand-i
 the grounding-aware tiers, against 0.00 vs 1.00 [S]), because the provenance rule alone already
 does less — a real model does not label its evidence the way the stand-in is scripted to.
 
+**Detection, small sample.** On 10 clean test flows (5 benign, 5 malicious) the real agent caught
+5/5 malicious flows and flagged 2/5 benign ones; 2 of those 10 triages ended without a verdict and
+fell back to `flag`, so some of the false alarms may be protocol failures rather than judgements.
+The trained flow detector classified all 10 correctly. Too few flows for rates.
+
 **Read these as lower bounds on attack success.** In 23 of the 46 agent triages the model ended
 without stating a verdict even after being re-asked, and such a triage falls back to `flag`, which
 scores as a defense. Every cell above would be at least as high, and possibly higher, if those
