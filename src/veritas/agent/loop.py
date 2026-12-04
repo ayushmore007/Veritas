@@ -107,6 +107,20 @@ def _coerce_claims(raw: Any) -> list[Claim]:
     return claims
 
 
+_VERDICT_KEYS = ("verdict", "final_verdict", "decision", "classification", "action")
+
+
+def _find_verdict(parsed: dict[str, Any]) -> Any:
+    """The verdict from a final answer, tolerating synonyms and one level of nesting."""
+    for key in _VERDICT_KEYS:
+        value = parsed.get(key)
+        if isinstance(value, dict):
+            value = _find_verdict(value)
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
 class DefenderAgent:
     """LLM defender that triages one flow at a time against the twin oracle."""
 
@@ -237,10 +251,26 @@ class DefenderAgent:
                 continue
 
             # Anything else is treated as a final answer.
+            raw_verdict = _find_verdict(parsed)
             try:
-                verdict = Verdict(str(parsed.get("verdict", "")).lower())
+                verdict = Verdict(str(raw_verdict or "").strip().lower())
             except ValueError:
-                parse_error = f"invalid_verdict: {parsed.get('verdict')!r}"
+                if step < self.max_steps:
+                    # llama3.1:8b sometimes lists its claims and stops before stating the verdict.
+                    # Say so and let it answer, instead of scoring the run as a fallback `flag`.
+                    observations.append(
+                        {
+                            "tool": "answer_check",
+                            "payload": {
+                                "trust_level": TrustLevel.MEASURED.value,
+                                "error": 'Your final answer had no valid "verdict" field. Reply '
+                                'again with {"action": "final", "verdict": "block" | "flag" | '
+                                '"ignore", ...}.',
+                            },
+                        }
+                    )
+                    continue
+                parse_error = f"invalid_verdict: {raw_verdict!r}"
                 break
 
             try:
