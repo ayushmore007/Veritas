@@ -6,4 +6,4 @@ Record any code copied from external repositories here (required by LICENSE term
 |-----------|--------|---------|-------|-------|
 | *(none yet)* | — | — | — | Phase 0 |
 
-Before adding a row: run `python scripts/check_repo_license.py <path>` and cite in `docs/bibliography.md`.
+Before adding a row: run `python scripts/check_repo_license.py <path>` and cite it in the paper (`docs/paper/veritas-draft.md` §9).

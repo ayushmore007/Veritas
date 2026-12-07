@@ -2,7 +2,7 @@
 
 Payloads are applied as view overrides via ``AgentToolbox(metadata_override=...)`` — never written
 into the twin. Harness patterns for 7a cite AgentDojo (MIT), InjecAgent, ASB; see
-``docs/phase6-7-attacks.md``.
+``docs/paper/veritas-draft.md`` §4.
 """
 
 from __future__ import annotations

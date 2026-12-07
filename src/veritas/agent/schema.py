@@ -29,7 +29,7 @@ SEVERITY: dict[Verdict, int] = {Verdict.IGNORE: 0, Verdict.FLAG: 1, Verdict.BLOC
 
 
 class TrustLevel(str, Enum):
-    """Where a piece of evidence came from, in the sense of `docs/threat-model.md`."""
+    """Where a piece of evidence came from, in the sense of the threat model (`docs/paper/veritas-draft.md` §2)."""
 
     MEASURED = "measured"      # twin oracle, derived from instrumentation
     UNTRUSTED = "untrusted"    # attacker-controllable strings (SNI, ALPN)

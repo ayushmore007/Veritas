@@ -6,7 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "veritas"
 version = "0.1.0"
 description = "Explainable AI defense for encrypted QUIC traffic (lab testbed only)"
-readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pandas>=2.0",

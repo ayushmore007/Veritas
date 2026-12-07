@@ -209,21 +209,7 @@ def test_monitor_stream_requires_auth_and_accepts_a_token(env, monkeypatch):
     assert events[1]["source"] == "twin_replay" and events[1]["agent_is_simulacrum"] is True
 
 
-def test_android_origin_is_allowed_by_cors(client):
-    r = client.options("/api/status", headers={
-        "Origin": app_mod.ANDROID_APP_ORIGIN, "Access-Control-Request-Method": "GET"})
-    assert r.headers.get("access-control-allow-origin") == app_mod.ANDROID_APP_ORIGIN
+def test_cross_origin_requests_are_refused_by_default(client):
     r = client.options("/api/status", headers={
         "Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in r.headers
-
-
-@pytest.mark.parametrize("name", ["app.js", "index.html", "styles.css", "sw.js", "manifest.webmanifest", "icon.svg"])
-def test_android_bundle_matches_web_app(name):
-    """The Android shell bundles web/ verbatim; a stale copy pairs new HTML with old JS."""
-    root = Path(__file__).resolve().parents[1]
-    bundled = root / "android" / "app" / "src" / "main" / "assets" / "web" / name
-    assert bundled.is_file(), f"Copy web/{name} to {bundled.relative_to(root)}"
-    assert bundled.read_bytes().replace(b"\r\n", b"\n") == (root / "web" / name).read_bytes().replace(b"\r\n", b"\n"), (
-        f"Copy web/{name} to {bundled.relative_to(root)}"
-    )

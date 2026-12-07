@@ -139,7 +139,7 @@ def load_frame(features_file: Path) -> pd.DataFrame:
     if df.empty:
         raise ValueError(
             f"No flows in {features_file}. Build a corpus first (scripts/reproduce.py --quick "
-            "--runs 60 --seed 1 --entropy ...). See docs/TRAINING.md."
+            "--runs 60 --seed 1 --entropy ...). See `veritas-train --help`."
         )
     df["held_out"] = df["evasion_variant"].map(lambda v: isinstance(v, str) and bool(is_held_out(v)))
     return df

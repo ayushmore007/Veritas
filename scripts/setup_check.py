@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify tools listed in references.md §1 (Phase 0 setup check)."""
+"""Verify the tools the pipeline needs (Phase 0 setup check)."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def main() -> int:
             missing += 1
 
     print("\nCompliance reminders:")
-    print("  1. Cite everything (docs/bibliography.md)")
+    print("  1. Cite everything (the paper's related-work table, docs/paper/veritas-draft.md §9)")
     print("  2. Check LICENSE before copying code (scripts/check_repo_license.py)")
     print("  3. Follow dataset terms (data/external/_terms/)")
 

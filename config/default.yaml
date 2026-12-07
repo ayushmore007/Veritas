@@ -21,7 +21,7 @@ agent:
   provider: ollama
   base_url: http://localhost:11434
   model: llama3.1:8b
-  # Before copying IDS-Agent code: none available — reimplement per docs/license-audit.md
+  # Before copying IDS-Agent code: none available — reimplement (see the paper's related-work table)
 
 baselines:
   primary: sklearn_ensemble  # until NetMamba LICENSE confirmed

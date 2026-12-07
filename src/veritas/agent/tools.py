@@ -95,7 +95,7 @@ def _round(value: Any) -> Any:
 
 
 class AgentToolbox:
-    """Bounded tool space for the defender agent (IDS-Agent-style; see docs/reference-map.md)."""
+    """Bounded tool space for the defender agent (IDS-Agent-style; see docs/paper/veritas-draft.md §9)."""
 
     def __init__(
         self,

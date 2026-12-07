@@ -61,7 +61,7 @@ class FlowDetector:
         if not path.is_file():
             raise ModelNotAvailable(
                 f"No trained model at {path}. Build a corpus and run `veritas-train fit` "
-                "(see docs/TRAINING.md)."
+                "(see `veritas-train --help`)."
             )
         with warnings.catch_warnings():
             # An sklearn version mismatch warns on unpickle; surface it via info() instead.

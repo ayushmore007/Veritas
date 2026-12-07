@@ -45,7 +45,7 @@ def main() -> int:
     if not files:
         print("RESULT: NO_LICENSE_FILE")
         print("ACTION: Do NOT copy code. Cite paper and reimplement, or contact authors.")
-        print("LOG: Update docs/license-audit.md")
+        print("LOG: Record the result in THIRD_PARTY_NOTICES.md")
         return 1
 
     for f in files:

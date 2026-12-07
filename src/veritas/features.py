@@ -1,7 +1,7 @@
 """Feature taxonomy: which measured fields may inform a decision, and which may not.
 
 Every field CICFlowMeter produces is *measured* — the attacker cannot edit it by writing a string.
-That makes it trustworthy in the sense of `docs/threat-model.md`, but trustworthy is not the same
+That makes it trustworthy in the sense of the threat model (`docs/paper/veritas-draft.md` §2), but trustworthy is not the same
 as **admissible**. Some measured fields encode the ground truth by construction of the lab:
 
     dst_port 4433 → benign        (benign_server)

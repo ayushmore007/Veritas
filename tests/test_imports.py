@@ -17,5 +17,5 @@ def test_config_files_exist():
 
 def test_docs_exist():
     root = Path(__file__).resolve().parents[1]
-    assert (root / "docs" / "licensing-and-citation.md").is_file()
-    assert (root / "docs" / "license-audit.md").is_file()
+    assert (root / "docs" / "paper" / "veritas-draft.md").is_file()
+    assert (root / "THIRD_PARTY_NOTICES.md").is_file()
