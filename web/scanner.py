@@ -188,12 +188,24 @@ class LiveSecurityScanner:
     def __init__(self, timeout: float = 5.0):
         self.timeout = timeout
 
+    async def _wake(self, hostname: str, port: int, use_https: bool) -> None:
+        """One patient request first: free-tier hosts sleep and take up to a minute to answer, and
+        the short per-check timeouts below would otherwise find a sleeping site unreachable."""
+        scheme = "https" if use_https else "http"
+        url = f"{scheme}://{hostname}" + ("" if port in (80, 443) else f":{port}")
+        try:
+            async with httpx.AsyncClient(timeout=60.0, verify=False, follow_redirects=False) as client:
+                await client.get(url, headers={"User-Agent": "Veritas-Scanner/1.0"})
+        except Exception:
+            pass  # the checks themselves report what is unreachable
+
     async def scan_target(self, target: str) -> ScanReport:
         t0 = time.perf_counter()
         parsed = await self._normalize_target(target)
         hostname = parsed["hostname"]
         port = parsed["port"]
         use_https = parsed["use_https"]
+        await self._wake(hostname, port, use_https)
 
         tests: list[SecurityTestResult] = []
         open_ports: list[int] = []
@@ -367,6 +379,9 @@ class LiveSecurityScanner:
                 has_errored_tests = True
 
         score = max(5, min(100, score))
+        if has_errored_tests:
+            # Checks that never ran cannot count as passed: an unreachable site must not score 100.
+            score = min(score, 50)
 
         # Multi-state posture & traffic classification (Issues 9 & 10)
         if has_errored_tests:

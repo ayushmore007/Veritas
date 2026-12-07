@@ -156,6 +156,20 @@ private fun ReportView(r: SiteReport, before: Int?, onRescan: () -> Unit) {
     val checks = r.checks.sortedBy { order[it.status] ?: 3 }
     val toFix = checks.count { it.needsFix }
     var open by rememberSaveable { mutableStateOf(checks.firstOrNull { it.needsFix }?.id) }
+    if (r.incomplete) {
+        Panel(Modifier.reveal(0)) {
+            Text("Could not finish the scan", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "${r.host} did not answer some checks in time, so there is no score. Sites on free hosting sleep when idle: open the site in your browser, wait until it loads, then scan again.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onRescan, modifier = Modifier.fillMaxWidth()) { Text("↻  Scan again") }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Panel(Modifier.reveal(0)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -120,6 +120,15 @@ function Report({ r, before, onRescan, busy }: { r: any; before: number | null; 
   const sorted = [...tests].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9))
   const toFix = tests.filter((t) => t.guide).length
   const [open, setOpen] = useState<string | null>(sorted.find((t) => t.guide)?.id ?? null)
+  if (r.incomplete_evaluation) {
+    return (
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Could not finish the scan of <span className="mono">{r.hostname}</span></h2>
+        <p className="muted">The site did not answer some checks in time, so there is no score. Sites on free hosting plans sleep when idle and take up to a minute to wake: open the site in a browser tab, wait until it loads, then scan again.</p>
+        <button type="button" className="btn primary" onClick={onRescan} disabled={busy}>{busy ? 'Scanning…' : '↻ Scan again'}</button>
+      </div>
+    )
+  }
   return (
     <div className="stack">
       <div className="card">
