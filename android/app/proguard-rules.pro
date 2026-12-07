@@ -1,5 +1,4 @@
-# Add project specific ProGuard rules here.
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
--keep class io.veritas.sentinel.VeritasAndroidBridge { *; }
+# OkHttp ships its own consumer rules; nothing in the app is reached by reflection.
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

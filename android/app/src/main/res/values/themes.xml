@@ -1,22 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base Application Theme -->
-    <style name="Theme.VeritasSentinel" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <item name="colorPrimary">@color/veritas_cyan</item>
-        <item name="colorPrimaryVariant">@color/veritas_blue</item>
-        <item name="colorOnPrimary">@color/veritas_bg</item>
-        <item name="colorSecondary">@color/veritas_cyan_glow</item>
-        <item name="colorSecondaryVariant">@color/veritas_blue</item>
-        <item name="colorOnSecondary">@color/veritas_bg</item>
-        <item name="android:statusBarColor">@color/veritas_bg</item>
-        <item name="android:navigationBarColor">@color/veritas_bg</item>
-        <item name="android:windowBackground">@color/veritas_bg</item>
+    <!-- Window theme only; everything on screen is drawn by Compose (ui/theme). -->
+    <style name="Theme.Veritas" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-
-    <style name="Theme.VeritasSentinel.NoActionBar">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-        <item name="android:statusBarColor">@color/veritas_bg</item>
-        <item name="android:navigationBarColor">@color/veritas_bg</item>
-        <item name="android:windowBackground">@color/veritas_bg</item>
-    </style>
+    <color name="window_background">#0B0F14</color>
+    <color name="launcher_background">#0B0F14</color>
 </resources>

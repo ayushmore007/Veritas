@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shield with a check mark, drawn inside the adaptive-icon safe zone (centre 66 of 108 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#5EEAD4"
+        android:pathData="M54,30 L74,37.5 L74,53 C74,66 65.5,75.5 54,79 C42.5,75.5 34,66 34,53 L34,37.5 Z" />
+    <path android:fillColor="#0B0F14"
+        android:pathData="M49.5,62.5 L41.5,54.5 L45.3,50.7 L49.5,54.9 L62.7,41.7 L66.5,45.5 Z" />
+</vector>

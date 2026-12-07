@@ -1,19 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Veritas Sentinel</string>
-    <string name="app_tagline">AI SOC Analyst &amp; Provenance Verifier</string>
-    <string name="offline_title">Host Backend Offline</string>
-    <string name="offline_desc">Unable to reach the Veritas Sentinel backend server. Check your connection or verify that the Python backend is running.</string>
-    <string name="btn_retry">Retry Connection</string>
-    <string name="btn_configure_server">Configure Backend Host</string>
-    <string name="btn_load_bundled">Launch Offline Demo Nodes</string>
-    <string name="server_config_title">Backend Server Settings</string>
-    <string name="server_url_hint">e.g. http://10.0.2.2:8000</string>
-    <string name="btn_save">Save &amp; Connect</string>
-    <string name="btn_cancel">Cancel</string>
-    <string name="preset_emulator">Android Studio Emulator (10.0.2.2:8000)</string>
-    <string name="preset_localhost">Local Device (127.0.0.1:8000)</string>
-    <string name="notification_channel_alerts_name">Critical Security Alerts</string>
-    <string name="notification_channel_alerts_desc">Adversarial prompt injection tripwires and critical risk detections</string>
-    <string name="notification_channel_scans_name">Scan Job Completions</string>
-    <string name="notification_channel_scans_desc">Real-time notifications when security audit scans complete</string>
+    <string name="app_name">Veritas</string>
 </resources>
