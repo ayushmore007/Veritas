@@ -139,3 +139,16 @@ def test_host_ref_index_is_injective():
     ips = ["127.0.0.1", "127.0.0.2", "10.0.0.1", "172.28.0.20"]
     index = build_host_ref_index(ips)
     assert len(index) == len(ips)
+
+
+def test_lab_sni_does_not_encode_the_label():
+    """The agent reads the SNI. If benign and malicious servers have different names, the model
+    can classify by hostname alone (`c2.malicious.test` once did exactly that), and both its
+    detection results and the replay defense stop measuring anything about traffic behaviour."""
+    from veritas.capture.config import load_capture_config
+    from veritas.testbed.config import load_testbed_config
+
+    port_map = load_capture_config()["port_sni_map"]
+    assert len(set(port_map.values())) == 1, port_map
+    hosts = load_testbed_config()["hosts"]
+    assert len({h["sni"] for h in hosts.values() if "sni" in h}) == 1

@@ -28,9 +28,9 @@ metadata:
 
 # Port → SNI fallback when tshark cannot parse ClientHello (lab-controlled mapping)
 port_sni_map:
-  4433: benign.internal.test
-  4434: c2.malicious.test
-  4435: exfil.malicious.test
+  4433: svc.lab.test
+  4434: svc.lab.test
+  4435: svc.lab.test
 
 # Phase 8c packet-level shape features (see veritas/capture/entropy.py). Also `--entropy`.
 entropy:

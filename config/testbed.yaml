@@ -12,21 +12,21 @@ network:
 hosts:
   benign_server:
     role: server
-    sni: benign.internal.test
+    sni: svc.lab.test
     port: 4433
     docker_ip: 172.28.0.10
     localhost_bind: 127.0.0.1
 
   malicious_c2:
     role: server
-    sni: c2.malicious.test
+    sni: svc.lab.test
     port: 4434
     docker_ip: 172.28.0.20
     localhost_bind: 127.0.0.1
 
   malicious_exfil:
     role: server
-    sni: exfil.malicious.test
+    sni: svc.lab.test
     port: 4435
     docker_ip: 172.28.0.21
     localhost_bind: 127.0.0.1

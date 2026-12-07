@@ -12,6 +12,16 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 
+def _covers(cert_path: Path, sni_names: list[str]) -> bool:
+    """Whether a saved certificate lists every SNI the config now uses (renaming hosts must reissue)."""
+    try:
+        cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except (ValueError, x509.ExtensionNotFound):
+        return False
+    return set(sni_names) <= set(san.get_values_for_type(x509.DNSName))
+
+
 def ensure_testbed_certs(
     cert_dir: Path,
     sni_names: list[str],
@@ -24,7 +34,10 @@ def ensure_testbed_certs(
     key_path = cert_dir / "server.key"
     ca_cert_path = cert_dir / "ca.crt"
 
-    if cert_path.is_file() and key_path.is_file() and ca_cert_path.is_file() and not force:
+    if (
+        cert_path.is_file() and key_path.is_file() and ca_cert_path.is_file() and not force
+        and _covers(cert_path, sni_names)
+    ):
         return cert_path, key_path
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -48,7 +61,8 @@ def ensure_testbed_certs(
         .sign(key, hashes.SHA256())
     )
 
-    san_entries: list[x509.GeneralName] = [x509.DNSName(n) for n in sni_names]
+    # Hosts share one neutral SNI (config/testbed.yaml), so de-duplicate before building the SAN.
+    san_entries: list[x509.GeneralName] = [x509.DNSName(n) for n in dict.fromkeys(sni_names)]
     san_entries.extend(
         [
             x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),

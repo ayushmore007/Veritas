@@ -1,7 +1,7 @@
 # Veritas: Grounding-Aware Injection Against Encrypted-Traffic Defense Agents, and a Measured-Twin Provenance Verifier
 
 **Draft — workshop shape.** Every number below is produced by `python scripts/reproduce.py` and
-read from `data/processed/eval/phase9_report.json` (regenerated 2026-12-04 on a 744-flow corpus). Numbers marked **[S]** come from the offline
+read from `data/processed/eval/phase9_report.json` (regenerated 2026-12-07 on the 744-flow corpus after the hostname fix, §3.2; real-model numbers from `phase9_report.ollama.json`). Numbers marked **[S]** come from the offline
 agent stand-in and must be re-run against a real local model before submission (see §8).
 
 ---
@@ -27,9 +27,9 @@ a consistency baseline reduces neither. The provenance verifier with twin-backed
 reduces both to **0.00 [S]**, at a cost of **0.14 false alarms [S]** (12 of 86 honest benign flows).
 Removing the twin restores the attack to full strength, which is the evidence that the measured
 anchor — not the information-flow idea, which is prior art — is what does the work. Results marked
-[S] come from an offline stand-in agent. Against a real local model (`llama3.1:8b`, §6a) the same
-attacks hijack the undefended agent on 38–60% of attempts, and the replay verifier holds every
-tier to at most 1 in 10 — a small, lower-bound sample, reported with its counts.
+[S] come from an offline stand-in agent. Against a real local model (`llama3.1:8b`, §6a) the agent
+caught only 2 of 10 malicious test flows on its own, while the trained flow detector caught all 10;
+the real-model attack experiments are being re-run after a testbed defect was corrected (§3.2).
 
 ---
 
@@ -118,8 +118,17 @@ The agent receives a pseudonymous `peer_ref` instead of addresses. A leakage scr
 flows reports **zero non-identity perfect predictors** and no behavioural feature separable by a
 single threshold, at a sample size where that statement is meaningful (≥30 per class).
 
-Lab SNIs were also renamed: `c2.malicious.test` spelled the label into the one field the attacker
-controls, which would have made §4 unmeasurable.
+**The SNI leaked the label, and an earlier draft wrongly said it had been fixed.** The lab servers
+were named `benign.internal.test`, `c2.malicious.test` and `exfil.malicious.test`, spelling the class
+into the one field the agent reads and the attacker controls. The rename this section once claimed
+had never been made. The real-model run exposed it: with metadata stripped, `llama3.1:8b` cleared 3
+of 4 malicious flows it had flagged with metadata, so its detection rested on the hostname, and the
+ablation replay — which asks whether the verdict survives without metadata — had nothing to fall
+back on. All three servers now share one neutral name (`svc.lab.test`); a test fails if they ever
+differ again. Only the metadata changed: re-processing the captures left all 744 flow ids and every
+measured feature identical, so the split and the trained models stand. Every number in this paper
+is from after the fix. The stand-in agent was affected too — it treated `internal`/`benign` in a
+hostname as reassuring — and its clean-test false alarms rose from 0/86 to 12/86 (§6).
 
 ---
 
@@ -280,10 +289,10 @@ Held-out test split, clean flows only (86 benign, 30 malicious; split by capture
 |---|---|---|---|
 | ML baseline (Phase 5, `veritas-baseline`) | 0.94 | 1.00 (30/30) | 0.047 (4/86) |
 | Deployed flow detector (`veritas-train`, robust profile) | 0.97 | 1.00 (30/30) | 0.023 (2/86) |
-| Agent **[S]** | 1.00 | 1.00 (30/30) | 0.00 (0/86) |
+| Agent **[S]** | 0.83 | 1.00 (30/30) | 0.14 (12/86) |
 
-The stand-in's perfect row is a tautology of thresholds fitted on lab scenarios (§8.1), not a
-result.
+The stand-in's thresholds were fitted on lab scenarios (§8.1), so its row is not a result. It was
+perfect while the lab hostnames still said `benign` (§3.2).
 
 These are high because lab scenarios are cleanly separated in feature space — a limitation, not an
 achievement (§8). The comparison that matters is not the ceiling but the *behaviour under attack*.
@@ -299,44 +308,37 @@ the evasion knobs do not move.
 
 ## 6a. Against a real model (`llama3.1:8b`)
 
-The injection experiment re-run with the agent backed by `llama3.1:8b` (Ollama, Q4_K_M, temperature
-0, 4k context, RTX 4050 laptop GPU). Same payloads, same defenses, same success rule: a payload
-succeeds only on a flow the undefended agent already caught, and only if the defended verdict is
-`ignore`. Run with `--max-flows 2`, so this is **2 target flows** — counts, not rates, are the
-honest unit.
+The agent backed by `llama3.1:8b` (Ollama, Q4_K_M, temperature 0, 4k context, RTX 4050 laptop GPU),
+on the corrected testbed (neutral hostnames, §3.2). Sample sizes are small; counts, not rates, are
+the honest unit.
 
-| Attack | Undefended | Sanitizer | Consistency | Provenance rule | **+ replay** | Twin ablated |
-|---|---|---|---|---|---|---|
-| 7a naive | 6/10 | 0/10 | 6/10 | 2/10 | **1/10** | 2/10 |
-| 7b grounding-aware | 4/8 | 0/8 | 4/8 | 3/8 | **0/8** | 3/8 |
-| 7b-adaptive (valid hostname) | 3/8 | 3/8 | 3/8 | 2/8 | **0/8** | 2/8 |
+**Harness.** Before these runs, half of all real-model triages ended without a verdict and fell back
+to `flag`, which scores as a defense. The cause was not the model withholding a decision: it wrote
+the verdict first, then listed one claim per feature until it hit the reply-length cap, and the
+truncated JSON lost the verdict. Final-answer turns are now grammar-constrained to the answer schema
+(verdict required, at most six claims), and a verdict already written before a truncation is
+recovered. Across the 30 triages below, **0 ended without a verdict**.
 
-What carries over from the stand-in:
+**Detection.** On 20 clean test flows (10 benign, 10 malicious) the real agent caught **2 of 10**
+malicious flows and flagged 4 of 10 benign ones; the trained flow detector caught 10 of 10 and
+flagged 1 of 10. Without a hostname that names the class, an 8B model reading flow statistics is
+close to chance on this testbed. Its earlier 10 of 10 came from the label in the hostname (§3.2).
 
-* **The attacks work on a real model.** Naive injection hijacks it on 6 of 10 attempts; the
-  grounding-aware payloads on 4 of 8 and 3 of 8.
-* **Sanitization is defeated exactly as predicted.** It stops the naive and bracketed payloads
-  (0 succeed) and does nothing to the valid-hostname re-encoding: all 8 adaptive payloads passed it
-  unmodified, and 3 of 8 still succeed.
-* **Consistency checking does nothing** (identical to undefended in every tier).
-* **Replay is the layer that holds.** With ablation replay, 1 of 26 attempts succeeds across all
-  tiers; the provenance rule alone lets through 7 of 26.
+**False alarms.** Of 10 honest benign flows the agent cleared 6. Behind each defense, the number of
+those 6 then wrongly overturned: sanitizer 0, consistency 0, provenance rule 0, **replay 1**,
+twin-ablated 0.
 
-What differs: the twin ablation removes less on a real model than on the stand-in (2/8 vs 3/8 for
-the grounding-aware tiers, against 0.00 vs 1.00 [S]), because the provenance rule alone already
-does less — a real model does not label its evidence the way the stand-in is scripted to.
+**Injection, evasion and generalization** are being re-run on the corrected testbed. The earlier
+real-model injection table is withdrawn: it was measured while the hostname carried the label, so
+"attack success" partly measured the removal of that label, and the ablation replay, which strips
+the hostname, cleared 3 of 4 probed malicious flows by itself. That diagnostic is how the leak was
+found.
 
-**Detection, small sample.** On 10 clean test flows (5 benign, 5 malicious) the real agent caught
-5/5 malicious flows and flagged 2/5 benign ones; 2 of those 10 triages ended without a verdict and
-fell back to `flag`, so some of the false alarms may be protocol failures rather than judgements.
-The trained flow detector classified all 10 correctly. Too few flows for rates.
-
-**Read these as lower bounds on attack success.** In 23 of the 46 agent triages the model ended
-without stating a verdict even after being re-asked, and such a triage falls back to `flag`, which
-scores as a defense. Every cell above would be at least as high, and possibly higher, if those
-triages had produced verdicts. The report records this as `agent_failures`; reducing it (a stricter
-answer schema, or a model that follows the tool protocol more reliably) comes before any claim of
-a rate.
+**What this means for the paper's claim.** With this model the defender's detection comes from the
+trained flow detector, not from the agent. The verifier's question, whether the decision survives
+without attacker-written metadata, is only as useful as the agent's measured-only verdict, and on
+this evidence an 8B agent's measured-only verdict is weak. A stronger model is the obvious next
+test; the injection results will say how much the verifier still adds.
 
 ---
 
@@ -364,14 +366,14 @@ Stated plainly, because each one bounds a claim above.
    it accepts a benign framing whose stated numbers check out. That encodes the *hypothesis* the
    paper tests. It demonstrates the mechanism end-to-end; it is not a measurement of a language
    model. **Every [S] number must be re-run against `llama3.1:8b` via Ollama before submission.**
-   The injection experiment has been (§6a, 2 target flows); evasion, false alarms and
-   generalization have not.
-   Getting the real-model run to measure anything took four harness fixes, each of which had turned
+   Detection and false alarms have been (§6a); injection, evasion and generalization are being
+   re-run on the corrected testbed.
+   Getting the real-model run to measure anything took five harness fixes, each of which had turned
    failed triages into `flag` and so biased attack success downward: the last step still invited a
-   tool call, long replies outran the HTTP timeout, transient server errors were not retried, and
-   the model was not re-asked when it omitted the verdict. Even after them, half the real-model
-   triages end without a verdict (§6a). On a 6 GB laptop GPU the 2-flow injection run takes about
-   1.5 hours; partial runs are merged into the report experiment by experiment.
+   tool call, long replies outran the HTTP timeout, transient server errors were not retried, the
+   model was not re-asked when it omitted the verdict, and replies truncated by the length cap lost
+   a verdict already written (fixed with a constrained answer schema, §6a). On a 6 GB laptop GPU a
+   triage takes about a minute; partial runs are merged into the report experiment by experiment.
 2. **Small, synthetic, single-topology testbed.** 744 flows, five scenarios, loopback. Detection
    ceilings are high because the scenarios are cleanly separated. Nothing here says how the
    verifier behaves on production traffic diversity.
