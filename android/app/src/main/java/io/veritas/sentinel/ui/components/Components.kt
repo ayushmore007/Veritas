@@ -60,15 +60,26 @@ fun Panel(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(18.dp),
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = color,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(padding), content = content)
+    val border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    if (onClick == null) {
+        Surface(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = color, border = border) {
+            Column(Modifier.padding(padding), content = content)
+        }
+    } else {
+        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        Surface(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().pressScale(interaction),
+            shape = MaterialTheme.shapes.large,
+            color = color,
+            border = border,
+            interactionSource = interaction,
+        ) {
+            Column(Modifier.padding(padding), content = content)
+        }
     }
 }
 
@@ -159,6 +170,7 @@ fun StatTile(
 }
 
 /** Horizontal bar for a 0..1 share, animated on change. */
+/** Horizontal bar for a 0..1 share, growing in from empty. */
 @Composable
 fun Meter(
     fraction: Float,
@@ -167,10 +179,11 @@ fun Meter(
     height: Dp = 6.dp,
     marker: Float? = null,
 ) {
-    val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(600), label = "meter")
+    val grow = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(fraction) { grow.animateTo(fraction.coerceIn(0f, 1f), tween(800)) }
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(track)) {
-        Box(Modifier.fillMaxWidth(animated).height(height).clip(RoundedCornerShape(50)).background(color))
+        Box(Modifier.fillMaxWidth(grow.value).height(height).clip(RoundedCornerShape(50)).background(color))
         if (marker != null) {
             Row(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(marker.coerceIn(0.001f, 0.999f)))
@@ -220,29 +233,17 @@ fun KeyValue(key: String, value: String, modifier: Modifier = Modifier, valueSty
 /** The hosted demo sleeps when idle; say so once a load takes longer than a normal request. */
 const val WAKING_HINT = "Waking up the server. After a quiet spell this takes up to a minute."
 
+/** Shimmering placeholders, with what is loading said once above them. */
 @Composable
 fun LoadingState(message: String = "Loading…", modifier: Modifier = Modifier, slowHint: String? = WAKING_HINT) {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(5_000)
-        slow = true
-    }
-    Column(
-        modifier.fillMaxWidth().padding(vertical = 64.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (slow && slowHint != null) {
-            Text(
-                slowHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            )
-        }
+    Column(modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Skeleton(hint = slowHint)
     }
 }
 

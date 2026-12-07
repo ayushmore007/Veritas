@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import io.veritas.sentinel.ui.components.reveal
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ fun SettingsScreen(vm: SettingsViewModel, contentPadding: PaddingValues, onSaved
     val signals = Signals.current
 
     LaunchedEffect(Unit) { vm.check() }
+    var k = 0 // stagger order: children compose top to bottom
 
     Column(
         Modifier
@@ -77,8 +79,8 @@ fun SettingsScreen(vm: SettingsViewModel, contentPadding: PaddingValues, onSaved
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionHeader("Connection")
-        Panel {
+        SectionHeader("Connection", Modifier.reveal(k++))
+        Panel(Modifier.reveal(k++)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
@@ -135,7 +137,7 @@ fun SettingsScreen(vm: SettingsViewModel, contentPadding: PaddingValues, onSaved
             )
         }
         AnimatedVisibility(advanced) {
-            Panel {
+            Panel(Modifier.reveal(k++)) {
                 Text(
                     "Only needed to use your own Veritas server, for example one running the real AI model on your PC.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -191,8 +193,8 @@ fun SettingsScreen(vm: SettingsViewModel, contentPadding: PaddingValues, onSaved
             }
         }
 
-        SectionHeader("About")
-        Panel {
+        SectionHeader("About", Modifier.reveal(k++))
+        Panel(Modifier.reveal(k++)) {
             Text("Veritas ${BuildConfigInfo.VERSION}", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(

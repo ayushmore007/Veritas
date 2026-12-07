@@ -28,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.veritas.sentinel.ui.components.reveal
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,16 +119,17 @@ fun InspectScreen(vm: InspectViewModel, contentPadding: PaddingValues, requested
             )
             Load.Loading -> LoadingState("Running the flow through the engine…")
             is Load.Failed -> ErrorState(s.message, { vm.inspect(query) })
-            is Load.Ready -> ExplanationView(s.value)
+            is Load.Ready -> key(s.value) { ExplanationView(s.value) }
         }
     }
 }
 
 @Composable
 private fun ExplanationView(e: Explanation) {
+    var k = 0 // stagger order: children compose top to bottom
     val signals = Signals.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
+        Panel(Modifier.reveal(k++)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Final verdict", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,10 +156,10 @@ private fun ExplanationView(e: Explanation) {
                 Pill("The provenance verifier overrode the agent", MaterialTheme.colorScheme.primary)
             }
         }
-        if (e.standIn) StandInNotice()
+        if (e.standIn) StandInNotice(Modifier.reveal(k++))
 
-        SectionHeader("AI agent")
-        Panel {
+        SectionHeader("AI agent", Modifier.reveal(k++))
+        Panel(Modifier.reveal(k++)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(e.agentModel.ifBlank { "Agent" }, style = MaterialTheme.typography.titleMedium)
@@ -179,8 +182,8 @@ private fun ExplanationView(e: Explanation) {
         }
 
         if (e.claims.isNotEmpty()) {
-            SectionHeader("Evidence check · ${e.claims.count { it.status == ClaimStatus.GROUNDED }}/${e.claims.size} grounded")
-            Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            SectionHeader("Evidence check · ${e.claims.count { it.status == ClaimStatus.GROUNDED }}/${e.claims.size} grounded", Modifier.reveal(k++))
+            Panel(Modifier.reveal(k++), padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                 e.claims.forEachIndexed { i, claim ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     ClaimRow(claim)
@@ -189,8 +192,8 @@ private fun ExplanationView(e: Explanation) {
         }
 
         e.mlProbability?.let { p ->
-            SectionHeader("Trained detector")
-            Panel {
+            SectionHeader("Trained detector", Modifier.reveal(k++))
+            Panel(Modifier.reveal(k++)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Probability malicious", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Text(pct(p, 1), style = MaterialTheme.typography.titleMedium, color = if (p >= (e.mlThreshold ?: 0.5)) signals.danger else signals.success)
@@ -217,8 +220,8 @@ private fun ExplanationView(e: Explanation) {
             }
         }
 
-        SectionHeader("What the attacker controls")
-        Panel {
+        SectionHeader("What the attacker controls", Modifier.reveal(k++))
+        Panel(Modifier.reveal(k++)) {
             KeyValue("Server name", e.presentedSni ?: "—", valueStyleMono = true)
             if (e.quarantined.isEmpty()) {
                 KeyValue("Sanitizer", "Nothing quarantined")
@@ -229,8 +232,8 @@ private fun ExplanationView(e: Explanation) {
 
         val measured = KEY_FEATURES.mapNotNull { k -> e.measured.firstOrNull { it.first == k } }
         if (measured.isNotEmpty()) {
-            SectionHeader("Measured by the twin")
-            Panel {
+            SectionHeader("Measured by the twin", Modifier.reveal(k++))
+            Panel(Modifier.reveal(k++)) {
                 measured.forEach { (k, v) -> KeyValue(featureLabel(k), formatMeasure(k, v)) }
             }
         }

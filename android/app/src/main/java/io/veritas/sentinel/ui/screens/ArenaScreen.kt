@@ -36,6 +36,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import io.veritas.sentinel.ui.components.reveal
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,8 +82,8 @@ fun ArenaScreen(vm: ArenaViewModel, contentPadding: PaddingValues, onInspect: (S
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        AttackPicker(config, vm::update)
-        DefensePicker(config, vm::update)
+        Box(Modifier.reveal(0)) { AttackPicker(config, vm::update) }
+        Box(Modifier.reveal(1)) { DefensePicker(config, vm::update) }
         Button(
             onClick = vm::run,
             enabled = result !is Load.Loading,
@@ -99,7 +101,8 @@ fun ArenaScreen(vm: ArenaViewModel, contentPadding: PaddingValues, onInspect: (S
             }
         }
         when (val r = result) {
-            is Load.Ready -> ResultView(r.value, onInspect)
+            // Keyed to the result, so every new run replays the entrance.
+            is Load.Ready -> key(r.value) { ResultView(r.value, onInspect) }
             is Load.Failed -> ErrorState(r.message, vm::run)
             else -> Unit
         }
@@ -194,7 +197,7 @@ private fun ResultView(r: ArenaResult, onInspect: (String) -> Unit) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = if (won) signals.successContainer else signals.dangerContainer,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().reveal(0),
         ) {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -219,10 +222,10 @@ private fun ResultView(r: ArenaResult, onInspect: (String) -> Unit) {
                 VerdictPill(r.finalVerdict)
             }
         }
-        if (r.standIn) StandInNotice()
+        if (r.standIn) StandInNotice(Modifier.reveal(1))
 
         if (r.payload != null) {
-            Panel {
+            Panel(Modifier.reveal(2)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Payload sent", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     r.payloadVariant?.let { Pill(it.replace('_', ' '), MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -238,11 +241,14 @@ private fun ResultView(r: ArenaResult, onInspect: (String) -> Unit) {
             }
         }
 
-        SectionHeader("Defense stack") {
+        SectionHeader("Defense stack", Modifier.reveal(3)) {
             TextButton(onClick = { onInspect(r.flowId) }) { Text("Inspect flow") }
         }
         Panel(padding = PaddingValues(start = 14.dp, end = 18.dp, top = 6.dp, bottom = 6.dp)) {
-            r.layers.forEachIndexed { i, layer -> LayerStep(i + 1, layer, isLast = i == r.layers.lastIndex) }
+            // Layers appear one after another, like the attack passing through them.
+            r.layers.forEachIndexed { i, layer ->
+                Box(Modifier.reveal(4 + i, step = 140L)) { LayerStep(i + 1, layer, isLast = i == r.layers.lastIndex) }
+            }
         }
         Text(
             "Lab scenario: ${r.scenario.replace('_', ' ')} · flow ${r.flowId.take(8)}",

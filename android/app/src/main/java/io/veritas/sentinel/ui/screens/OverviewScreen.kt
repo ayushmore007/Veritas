@@ -1,5 +1,6 @@
 package io.veritas.sentinel.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,19 +13,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.veritas.sentinel.data.ModelInfo
+import io.veritas.sentinel.data.Rate
 import io.veritas.sentinel.data.ScanSummary
 import io.veritas.sentinel.data.Status
 import io.veritas.sentinel.data.TriageMetrics
@@ -32,16 +37,16 @@ import io.veritas.sentinel.ui.Load
 import io.veritas.sentinel.ui.Overview
 import io.veritas.sentinel.ui.OverviewViewModel
 import io.veritas.sentinel.ui.components.BarRow
+import io.veritas.sentinel.ui.components.CountUp
 import io.veritas.sentinel.ui.components.ErrorState
 import io.veritas.sentinel.ui.components.LoadingState
 import io.veritas.sentinel.ui.components.Panel
-import io.veritas.sentinel.ui.components.Pill
+import io.veritas.sentinel.ui.components.Ring
 import io.veritas.sentinel.ui.components.SectionHeader
-import io.veritas.sentinel.ui.components.StatTile
 import io.veritas.sentinel.ui.components.StatusDot
 import io.veritas.sentinel.ui.components.featureLabel
 import io.veritas.sentinel.ui.components.num
-import io.veritas.sentinel.ui.components.pct
+import io.veritas.sentinel.ui.components.reveal
 import io.veritas.sentinel.ui.components.shortDate
 import io.veritas.sentinel.ui.theme.Signals
 
@@ -57,29 +62,35 @@ fun OverviewScreen(vm: OverviewViewModel, contentPadding: PaddingValues, onOpenS
 
 @Composable
 private fun OverviewContent(data: Overview, contentPadding: PaddingValues) {
+    var i = 0
     LazyColumn(
         contentPadding = PaddingValues(
             start = 16.dp, end = 16.dp,
             top = contentPadding.calculateTopPadding() + 4.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
+            bottom = contentPadding.calculateBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ServerCard(data.status) }
+        i++.let { n -> item { EngineCard(data.status, Modifier.reveal(n)) } }
         data.model?.let { model ->
-            item { SectionHeader("Flow detector") }
-            item { DetectorCard(model) }
-            if (model.heldOut.isNotEmpty()) item { RobustnessCard(model) }
-            if (model.topFeatures.isNotEmpty()) item { FeaturesCard(model) }
+            i++.let { n -> item { SectionHeader("Flow detector", Modifier.reveal(n)) } }
+            i++.let { n -> item { DetectorCard(model, Modifier.reveal(n)) } }
+            if (model.heldOut.isNotEmpty()) i++.let { n -> item { RobustnessCard(model, Modifier.reveal(n)) } }
+            if (model.topFeatures.isNotEmpty()) i++.let { n -> item { FeaturesCard(model, Modifier.reveal(n)) } }
         }
-        data.triage?.let { item { SectionHeader("Alert triage") }; item { TriageCard(it) } }
+        data.triage?.let { t ->
+            i++.let { n -> item { SectionHeader("Alert triage", Modifier.reveal(n)) } }
+            i++.let { n -> item { TriageRow(t, Modifier.reveal(n)) } }
+        }
         if (data.scans.isNotEmpty()) {
-            item { SectionHeader("Recent scans") }
-            item {
-                Panel(padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
-                    data.scans.take(6).forEachIndexed { i, scan ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        ScanRow(scan)
+            i++.let { n -> item { SectionHeader("Recent scans", Modifier.reveal(n)) } }
+            i++.let { n ->
+                item {
+                    Panel(Modifier.reveal(n), padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+                        data.scans.take(6).forEachIndexed { idx, scan ->
+                            if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ScanRow(scan)
+                        }
                     }
                 }
             }
@@ -87,98 +98,110 @@ private fun OverviewContent(data: Overview, contentPadding: PaddingValues) {
     }
 }
 
+/** The hero: a deep-green card with the engine's state. */
 @Composable
-private fun ServerCard(status: Status) {
-    val signals = Signals.current
-    Panel(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(if (status.online) signals.success else signals.danger, pulsing = status.online, size = 10.dp)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                if (status.online) "Engine online" else "Engine offline",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
+private fun EngineCard(status: Status, modifier: Modifier = Modifier) {
+    val green = Brush.linearGradient(listOf(Color(0xFF142A20), Color(0xFF1F3A2E), Color(0xFF2F5A45)))
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = Color.Transparent) {
+        Box(Modifier.background(green).padding(20.dp)) {
+            // A soft beige glow in the corner, echoing the website's hero.
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0x40F4EEE2), Color.Transparent))),
             )
-            if (status.version.isNotBlank()) Pill("v${status.version}", MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(status.engine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Check("Digital twin", status.twinConnected)
-            Check("Detector", status.modelReady)
-            Check("Verifier", "provenance_grounding_verifier" in status.preventions)
-        }
-        if (status.authRequired) {
-            Spacer(Modifier.height(10.dp))
-            Text("API key required", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusDot(if (status.online) Color(0xFF8FD4A6) else Color(0xFFF09087), pulsing = status.online, size = 10.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (status.online) "Engine online" else "Engine offline",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(0xFFF4EEE2),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    status.engine + if (status.version.isNotBlank()) " · v${status.version}" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xCCF4EEE2),
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Check("Twin", status.twinConnected)
+                    Check("Detector", status.modelReady)
+                    Check("Verifier", "provenance_grounding_verifier" in status.preventions)
+                }
+                if (status.publicDemo) {
+                    Spacer(Modifier.height(12.dp))
+                    Text("Public demo · no sign-in needed", style = MaterialTheme.typography.labelMedium, color = Color(0xB3F4EEE2))
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun Check(label: String, ok: Boolean) {
-    val signals = Signals.current
-    Pill(if (ok) "✓ $label" else "✕ $label", if (ok) signals.success else signals.danger)
+    Text(
+        (if (ok) "✓ " else "✕ ") + label,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color(0x26F4EEE2))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (ok) Color(0xFFF4EEE2) else Color(0xFFF09087),
+    )
 }
 
 @Composable
-private fun DetectorCard(model: ModelInfo) {
-    val signals = Signals.current
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Trained flow detector", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${model.estimator.replace('_', ' ')} · ${model.featureCount} features · ${model.trainingSamples} training flows",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+private fun RateRing(label: String, rate: Rate?, invert: Boolean = false, color: Color, modifier: Modifier = Modifier) {
+    val shown = rate?.let { if (invert) it.total - it.hits else it.hits } ?: 0
+    val total = rate?.total ?: 0
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Ring(fraction = if (total > 0) shown / total.toFloat() else 0f, color = color, size = 92.dp, stroke = 9.dp) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CountUp(shown, MaterialTheme.typography.titleLarge)
+                Text("of $total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { (model.f1 ?: 0.0).toFloat() },
-                    modifier = Modifier.size(56.dp),
-                    strokeWidth = 5.dp,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                )
-                Text(num(model.f1), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        Text(
-            "F1 on ${model.testFlows} held-out test flows",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.End),
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(
-                "Attacks caught", pct(model.recall?.value),
-                Modifier.weight(1f),
-                supporting = model.recall?.let { "${it.hits} of ${it.total}" },
-                accent = signals.success,
-            )
-            StatTile(
-                "False alarms", pct(model.falsePositiveRate?.value, 1),
-                Modifier.weight(1f),
-                supporting = model.falsePositiveRate?.let { "${it.hits} of ${it.total} benign" },
-                accent = signals.warning,
-            )
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("Precision", pct(model.precision?.value), Modifier.weight(1f))
-            StatTile("ROC AUC", num(model.rocAuc), Modifier.weight(1f))
-        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun RobustnessCard(model: ModelInfo) {
+private fun DetectorCard(model: ModelInfo, modifier: Modifier = Modifier) {
     val signals = Signals.current
-    Panel {
-        Text("Against unseen evasion", style = MaterialTheme.typography.titleMedium)
+    Panel(modifier) {
+        Text("Trained flow detector", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "${model.estimator.replace('_', ' ')} · ${model.featureCount} features · ${model.trainingSamples} training flows",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            RateRing("Attacks caught", model.recall, color = MaterialTheme.colorScheme.primary)
+            RateRing("Benign left alone", model.falsePositiveRate, invert = true, color = signals.success)
+            RateRing("Precision", model.precision, color = MaterialTheme.colorScheme.secondary)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "F1 ${num(model.f1)} · ROC AUC ${num(model.rocAuc)} on ${model.testFlows} held-out test flows",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun RobustnessCard(model: ModelInfo, modifier: Modifier = Modifier) {
+    val signals = Signals.current
+    Panel(modifier) {
+        Text("Against unseen evasion", style = MaterialTheme.typography.titleLarge)
         Text(
             "Share of reshaped attacks still caught, for evasion styles kept out of training.",
             style = MaterialTheme.typography.bodySmall,
@@ -190,18 +213,18 @@ private fun RobustnessCard(model: ModelInfo) {
                 label = name.removeSuffix("_only").replaceFirstChar { it.uppercase() },
                 fraction = rate.value.toFloat(),
                 valueText = "${rate.hits}/${rate.total}",
-                color = if (rate.value >= 0.9) signals.success else signals.warning,
+                color = if (rate.value >= 0.9) MaterialTheme.colorScheme.primary else signals.warning,
             )
         }
     }
 }
 
 @Composable
-private fun FeaturesCard(model: ModelInfo) {
+private fun FeaturesCard(model: ModelInfo, modifier: Modifier = Modifier) {
     val top = model.topFeatures.take(6)
     val max = top.maxOfOrNull { it.weight }?.takeIf { it > 0 } ?: 1.0
-    Panel {
-        Text("What the detector looks at", style = MaterialTheme.typography.titleMedium)
+    Panel(modifier) {
+        Text("What the detector looks at", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         top.forEach {
             BarRow(featureLabel(it.name), (it.weight / max).toFloat(), num(it.weight, 3), MaterialTheme.colorScheme.primary)
@@ -210,12 +233,23 @@ private fun FeaturesCard(model: ModelInfo) {
 }
 
 @Composable
-private fun TriageCard(t: TriageMetrics) {
+private fun TriageRow(t: TriageMetrics, modifier: Modifier = Modifier) {
     val signals = Signals.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile("New", t.new.toString(), Modifier.weight(1f), accent = signals.warning)
-        StatTile("Investigating", t.investigating.toString(), Modifier.weight(1f))
-        StatTile("Confirmed", t.confirmed.toString(), Modifier.weight(1f), accent = signals.danger)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CountTile("New", t.new, Modifier.weight(1f), signals.warning)
+        CountTile("Investigating", t.investigating, Modifier.weight(1f), MaterialTheme.colorScheme.onSurface)
+        CountTile("Confirmed", t.confirmed, Modifier.weight(1f), signals.danger)
+    }
+}
+
+@Composable
+fun CountTile(label: String, value: Int, modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.onSurface) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            CountUp(value, MaterialTheme.typography.headlineSmall, color = accent)
+        }
     }
 }
 
@@ -228,14 +262,7 @@ private fun ScanRow(scan: ScanSummary) {
         else -> signals.danger
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { scan.score / 100f },
-                modifier = Modifier.size(40.dp),
-                color = color,
-                strokeWidth = 3.dp,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
+        Ring(scan.score / 100f, color, size = 42.dp, stroke = 4.dp) {
             Text(scan.score.toString(), style = MaterialTheme.typography.labelMedium)
         }
         Spacer(Modifier.width(14.dp))
@@ -251,10 +278,6 @@ private fun ScanRow(scan: ScanSummary) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            scan.posture.lowercase().replaceFirstChar { it.uppercase() },
-            style = MaterialTheme.typography.labelMedium,
-            color = color,
-        )
+        Text(scan.posture.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }

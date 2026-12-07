@@ -45,6 +45,7 @@ import io.veritas.sentinel.ui.components.StatTile
 import io.veritas.sentinel.ui.components.StatusDot
 import io.veritas.sentinel.ui.components.VerdictPill
 import io.veritas.sentinel.ui.components.clockTime
+import io.veritas.sentinel.ui.components.reveal
 import io.veritas.sentinel.ui.components.pct
 import io.veritas.sentinel.ui.theme.Mono
 import io.veritas.sentinel.ui.theme.Signals
@@ -105,10 +106,10 @@ fun MonitorScreen(vm: MonitorViewModel, contentPadding: PaddingValues, onInspect
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("Blocked", (state.counts[Verdict.BLOCK] ?: 0).toString(), Modifier.weight(1f), accent = signals.danger)
-            StatTile("Flagged", (state.counts[Verdict.FLAG] ?: 0).toString(), Modifier.weight(1f), accent = signals.warning)
-            StatTile("Cleared", (state.counts[Verdict.CLEAR] ?: 0).toString(), Modifier.weight(1f), accent = signals.success)
-            StatTile("Tripwires", state.tripwires.toString(), Modifier.weight(1f))
+            CountTile("Blocked", state.counts[Verdict.BLOCK] ?: 0, Modifier.weight(1f), signals.danger)
+            CountTile("Flagged", state.counts[Verdict.FLAG] ?: 0, Modifier.weight(1f), signals.warning)
+            CountTile("Cleared", state.counts[Verdict.CLEAR] ?: 0, Modifier.weight(1f), signals.success)
+            CountTile("Tripwires", state.tripwires, Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
 
@@ -124,7 +125,7 @@ fun MonitorScreen(vm: MonitorViewModel, contentPadding: PaddingValues, onInspect
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.events, key = { it.id }) { event ->
-                    EventCard(event, Modifier.animateItemPlacement()) { onInspect(event.flowId) }
+                    EventCard(event, Modifier.animateItemPlacement().reveal()) { onInspect(event.flowId) }
                 }
             }
         }
