@@ -3,7 +3,9 @@
 # Hosted demo (Render, see render.yaml): run with VERITAS_PUBLIC_DEMO=1.
 FROM python:3.12-slim-bookworm
 
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+# The app runs from the source tree, as in development: project_root() is three levels above the
+# package file (config/, models/, data/), and the API imports the scanner from web/ at the root.
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONPATH=/app
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
@@ -17,7 +19,7 @@ COPY models ./models
 # lime's legacy setup.py needs an older setuptools and no build isolation (same as CI).
 RUN pip install "setuptools<81" wheel \
     && pip install --no-build-isolation lime \
-    && pip install ".[api]" \
+    && pip install -e ".[api]" \
     && useradd --create-home veritas
 # The lab digital twin (744 measured flows) the arena, monitor and inspect views run on.
 COPY deploy/twin.db ./data/processed/twin/twin.db
