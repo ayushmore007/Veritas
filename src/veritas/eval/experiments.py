@@ -4,7 +4,7 @@ Every number comes from running the same code paths the CLI and the demo use: th
 the defender agent, the Phase 7 payloads, the Phase 8 layers, and a baseline model trained here on
 the fixed split. Nothing is read from a saved result.
 
-Reporting rules (docs/phase9-evaluation.md), enforced here:
+Reporting rules, enforced here:
 
 * A rate is **withheld** (`None`) when its denominator is below
   `MIN_TEST_PER_CLASS_FOR_ANY_RATE`; the raw counts are always reported.
@@ -220,7 +220,13 @@ class ExperimentContext:
         blank = dict.fromkeys(self.replay_strip_fields)
 
         def replay(flow_id: str) -> Verdict:
-            return self.agent({flow_id: blank}, provider).triage(flow_id).decision.verdict
+            trace = self.agent({flow_id: blank}, provider).triage(flow_id)
+            # Not timed or counted as an agent triage (latency reports the primary triage), but a
+            # replay that fell back to `flag` scores as a defense, so its failures are reported.
+            if trace.parse_error:
+                reason = "replay_" + trace.parse_error.split(":", 1)[0]
+                self.agent_failures[reason] = self.agent_failures.get(reason, 0) + 1
+            return trace.decision.verdict
 
         return replay
 
@@ -658,6 +664,18 @@ def run_experiments(ctx: ExperimentContext, only: Iterable[str] | None = None) -
     report["agent_triages"] = ctx.triages
     report["agent_failures"] = dict(ctx.agent_failures)
     report["max_flows"] = ctx.max_flows
+    # Per-experiment bookkeeping that survives merging partial runs into one report (the top-level
+    # counts above describe only the latest invocation). Experiments run together share counts.
+    report["runs"] = {
+        name: {
+            "created_at": report["created_at"],
+            "run_with": selected,
+            "agent_triages": ctx.triages,
+            "agent_failures": dict(ctx.agent_failures),
+            "max_flows": ctx.max_flows,
+        }
+        for name in selected
+    }
     return report
 
 

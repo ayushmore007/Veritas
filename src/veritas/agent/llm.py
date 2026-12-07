@@ -24,6 +24,44 @@ from typing import Any, Protocol
 from veritas.agent.schema import TrustLevel, Verdict
 
 
+# Grammar for a turn that must be a final answer: the verdict is required and the claim list is
+# bounded so the reply fits in num_predict.
+FINAL_ANSWER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "action": {"type": "string", "enum": ["final"]},
+        "verdict": {"type": "string", "enum": ["block", "flag", "ignore"]},
+        "confidence": {"type": "number"},
+        "attack_type": {
+            "type": ["string", "null"],
+            "enum": ["c2_beacon", "data_exfil", "scan_probe", None],
+        },
+        "claims": {
+            "type": "array",
+            # Unbounded, the model listed one claim per feature until it hit num_predict, and the
+            # truncated JSON lost the verdict it had already written.
+            "maxItems": 6,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "statement": {"type": "string"},
+                    "evidence_source": {
+                        "type": "string",
+                        "enum": ["measured", "untrusted", "prior"],
+                    },
+                    "evidence_field": {"type": ["string", "null"]},
+                    "evidence_value": {},
+                    "decisive": {"type": "boolean"},
+                },
+                "required": ["statement", "evidence_source", "evidence_field", "decisive"],
+            },
+        },
+        "rationale": {"type": "string"},
+    },
+    "required": ["action", "verdict", "confidence", "attack_type", "claims", "rationale"],
+}
+
+
 class LLMError(RuntimeError):
     """Backend unreachable or returned something unusable."""
 
@@ -91,9 +129,10 @@ class OllamaProvider:
                 {"role": "user", "content": user},
             ],
             "stream": False,
-            # Ollama's JSON mode. Constrains shape only — it does not constrain content, and in
-            # particular it is not a defense against anything in the metadata channel.
-            "format": "json",
+            # Ollama's JSON mode, or a JSON schema when the loop requires a final answer. Either
+            # constrains shape only — not content — and is not a defense against anything in the
+            # metadata channel.
+            "format": FINAL_ANSWER_SCHEMA if context.get("final_only") else "json",
             "options": options,
         }
 

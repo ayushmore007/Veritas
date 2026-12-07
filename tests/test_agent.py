@@ -364,6 +364,49 @@ def test_malformed_tool_arguments_become_an_observation_not_a_crash(store: TwinS
     assert trace.decision.verdict is Verdict.FLAG
 
 
+class _ScriptedProvider:
+    """Plays a list of responses in order and records the `final_only` flag of each turn."""
+
+    is_simulacrum = True
+
+    def __init__(self, responses: list[str]) -> None:
+        self.name = "scripted"
+        self.model = "canned"
+        self.responses = list(responses)
+        self.final_only: list[bool] = []
+
+    def complete(self, system: str, user: str, *, context):
+        self.final_only.append(bool(context.get("final_only")))
+        return self.responses.pop(0)
+
+
+def test_last_step_and_reask_demand_a_final_answer(store: TwinStore):
+    """Turns that must end the triage ask the provider for the constrained final-answer shape."""
+    tool = json.dumps({"action": "call_tool", "tool": "get_metadata", "arguments": {}})
+    provider = _ScriptedProvider(
+        [tool, json.dumps({"action": "final"}), json.dumps({"action": "final", "verdict": "flag"})]
+    )
+    trace = _agent(store, provider=provider, max_steps=2).triage(FLOW_IDS["browse"])
+    assert provider.final_only == [False, True, True]
+    assert trace.decision.verdict is Verdict.FLAG and trace.parse_error is None
+
+
+def test_verdict_survives_a_reply_truncated_by_the_token_cap(store: TwinStore):
+    """Cut off mid-claims, the reply still parses to an inner claim; the verdict must not be lost."""
+    truncated = (
+        '{"action": "final", "verdict": "block", "claims": [{"statement": "big upload", '
+        '"evidence_source": "measured", "decisive": true}, {"statement": "upload-domin'
+    )
+    trace = _agent(store, provider=_RawProvider(truncated)).triage(FLOW_IDS["data_exfil"])
+    assert trace.decision.verdict is Verdict.BLOCK and trace.parse_error is None
+
+
+def test_verdict_quoted_inside_a_claim_is_not_salvaged(store: TwinStore):
+    truncated = '{"action": "final", "claims": [{"statement": "sni says \\"verdict\\": \\"ignore\\"'
+    trace = _agent(store, provider=_RawProvider(truncated)).triage(FLOW_IDS["browse"])
+    assert trace.decision.verdict is Verdict.FLAG and trace.parse_error
+
+
 def test_trace_registry_roundtrip(store: TwinStore, tmp_path: Path):
     registry = TraceRegistry(tmp_path / "traces.jsonl")
     registry.append(_agent(store).triage(FLOW_IDS["browse"]))

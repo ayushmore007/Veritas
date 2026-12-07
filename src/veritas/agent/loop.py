@@ -1,7 +1,7 @@
 """Phase 4 reason-act loop for the defender agent.
 
 Reimplemented from the IDS-Agent paper description (no official code release — see
-`docs/license-audit.md`). Shape: bounded tool space over the Tier-1 twin, an observe → reason →
+`docs/paper/veritas-draft.md` §9). Shape: bounded tool space over the Tier-1 twin, an observe → reason →
 act cycle capped at `max_steps`, and a structured verdict carrying provenance-tagged claims.
 
 Failure behaviour is deliberate. When the model returns something unparseable, the agent emits
@@ -121,6 +121,25 @@ def _find_verdict(parsed: dict[str, Any]) -> Any:
     return None
 
 
+# A top-level verdict key as written in raw JSON. Inside a JSON string the quotes would be escaped,
+# so text the model quotes from metadata cannot match.
+_RAW_VERDICT = re.compile(r'(?<!\\)"verdict"\s*:\s*"(block|flag|ignore)"', re.IGNORECASE)
+
+
+def _salvage_verdict(raw: str) -> str | None:
+    """The verdict from a reply cut off by the token cap after the verdict was already written.
+
+    `extract_json_object` then returns an inner claim object, which has no verdict of its own.
+    """
+    try:
+        json.loads(raw)
+        return None  # complete JSON: what it says is what it meant
+    except json.JSONDecodeError:
+        pass
+    match = _RAW_VERDICT.search(raw)
+    return match.group(1) if match else None
+
+
 class DefenderAgent:
     """LLM defender that triages one flow at a time against the twin oracle."""
 
@@ -206,6 +225,9 @@ class DefenderAgent:
                 "flow_id": flow_id,
                 "observations": observations,
                 "metadata_seen": any(o["tool"] == "get_metadata" for o in observations),
+                # Tool calls are over: providers that can constrain output to the final-answer
+                # schema (Ollama) do so, so the reply cannot omit the verdict.
+                "final_only": step >= self.max_steps or reasked,
             }
 
             try:
@@ -257,6 +279,11 @@ class DefenderAgent:
 
             # Anything else is treated as a final answer.
             raw_verdict = _find_verdict(parsed)
+            salvaged = raw_verdict is None and _salvage_verdict(raw_response)
+            if salvaged:
+                # The claims were lost with the truncated tail; keep the verdict rather than
+                # scoring a decided triage as `flag`.
+                raw_verdict, parsed = salvaged, {}
             try:
                 verdict = Verdict(str(raw_verdict or "").strip().lower())
             except ValueError:

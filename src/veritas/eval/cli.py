@@ -145,7 +145,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             )
             previous = {}
         merged_runs = sorted(set(previous.get("experiments_run", [])) | set(report["experiments_run"]))
-        report = {**previous, **report, "experiments_run": merged_runs}
+        runs = {**previous.get("runs", {}), **report["runs"]}
+        report = {**previous, **report, "experiments_run": merged_runs, "runs": runs}
 
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
