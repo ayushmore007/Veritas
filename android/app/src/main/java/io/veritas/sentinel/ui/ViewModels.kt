@@ -8,6 +8,7 @@ import io.veritas.sentinel.data.Explanation
 import io.veritas.sentinel.data.ModelInfo
 import io.veritas.sentinel.data.MonitorEvent
 import io.veritas.sentinel.data.ScanSummary
+import io.veritas.sentinel.data.SiteReport
 import io.veritas.sentinel.data.SettingsStore
 import io.veritas.sentinel.data.Status
 import io.veritas.sentinel.data.TriageMetrics
@@ -192,6 +193,29 @@ class SettingsViewModel(private val api: VeritasApi, private val settings: Setti
         viewModelScope.launch {
             _test.value = try {
                 Load.Ready(api.status())
+            } catch (e: Exception) {
+                Load.Failed(e.userMessage())
+            }
+        }
+    }
+}
+
+class ScanViewModel(private val api: VeritasApi) : ViewModel() {
+    private val _state = MutableStateFlow<Load<SiteReport>>(Load.Idle)
+    val state: StateFlow<Load<SiteReport>> = _state.asStateFlow()
+
+    /** The score before the latest re-scan, so the screen can show "60 → 85". */
+    private val _before = MutableStateFlow<Int?>(null)
+    val before: StateFlow<Int?> = _before.asStateFlow()
+    private var job: Job? = null
+
+    fun scan(target: String, rescan: Boolean = false) {
+        _before.value = if (rescan) (_state.value as? Load.Ready)?.value?.score else null
+        job?.cancel()
+        _state.value = Load.Loading
+        job = viewModelScope.launch {
+            _state.value = try {
+                Load.Ready(api.scanSite(target))
             } catch (e: Exception) {
                 Load.Failed(e.userMessage())
             }

@@ -389,3 +389,49 @@ data class Explanation(
         }
     }
 }
+
+data class FixStep(val text: String, val code: String?)
+
+data class FixGuide(val title: String, val why: String, val note: String?, val platforms: List<Pair<String, List<FixStep>>>)
+
+data class SiteCheck(
+    val id: String,
+    val name: String,
+    val status: String,
+    val observed: String,
+    val guide: FixGuide?,
+) {
+    val needsFix: Boolean get() = guide != null
+}
+
+data class SiteReport(val host: String, val score: Int, val verdict: String, val timestamp: String, val checks: List<SiteCheck>) {
+    companion object {
+        fun from(j: JSONObject) = SiteReport(
+            host = j.str("hostname") ?: "",
+            score = j.optInt("security_score"),
+            verdict = j.str("posture_verdict") ?: "",
+            timestamp = j.str("scan_timestamp") ?: "",
+            checks = j.optJSONArray("tests").mapObjects { t ->
+                val g = t.obj("guide")
+                SiteCheck(
+                    id = t.str("id") ?: "",
+                    name = t.str("name") ?: "",
+                    status = t.str("status") ?: "",
+                    observed = t.str("observed_value") ?: "",
+                    guide = g?.let {
+                        val platforms = it.obj("platforms")
+                        FixGuide(
+                            title = it.str("title") ?: "",
+                            why = it.str("why") ?: "",
+                            note = it.str("note"),
+                            // org.json on Android keeps insertion order, so tabs follow the server's order.
+                            platforms = platforms?.keys()?.asSequence()?.map { name ->
+                                name to platforms.optJSONArray(name).mapObjects { s -> FixStep(s.str("text") ?: "", s.str("code")) }
+                            }?.toList().orEmpty(),
+                        )
+                    },
+                )
+            },
+        )
+    }
+}

@@ -88,6 +88,22 @@ class VeritasApi(private val settings: SettingsStore) {
         )
     )
 
+    /** Starts a scan and waits for it; scans run as server-side jobs of about ten seconds. */
+    suspend fun scanSite(target: String): SiteReport {
+        val started = post("/api/scan", JSONObject().put("target", target.trim()).put("async", true))
+        started.optJSONObject("report")?.let { return SiteReport.from(it) }
+        val id = started.optString("job_id")
+        repeat(120) {
+            val job = get("/api/scan/jobs/$id").optJSONObject("job") ?: throw ApiException("The scan disappeared on the server.")
+            when (job.optString("status")) {
+                "completed" -> return SiteReport.from(job.getJSONObject("report"))
+                "failed" -> throw ApiException(job.optString("error").ifBlank { "The scan failed." })
+            }
+            kotlinx.coroutines.delay(1000)
+        }
+        throw ApiException("The scan is taking too long. Try again.")
+    }
+
     suspend fun explain(flowId: String?) = Explanation.from(
         post("/api/explain", JSONObject().put("flow_id", flowId?.trim()?.ifBlank { null } ?: JSONObject.NULL))
     )
