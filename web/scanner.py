@@ -8,6 +8,7 @@ Writes measured results directly to the Veritas Digital Twin database.
 from __future__ import annotations
 
 import asyncio
+import secrets
 import hashlib
 import logging
 import math
@@ -179,6 +180,10 @@ class LiveSecurityScanner:
         "/server-status",
         "/.dockerenv",
     ]
+    #: Probed for completeness but meant to be public; never reported as a leak.
+    PUBLIC_BY_DESIGN = {"/robots.txt", "/.well-known/security.txt"}
+    #: Files whose real content is never an HTML page.
+    SECRET_FILES = {"/.env", "/.git/HEAD", "/config.json", "/.dockerenv", "/swagger.json"}
 
     def __init__(self, timeout: float = 5.0):
         self.timeout = timeout
@@ -1124,15 +1129,35 @@ class LiveSecurityScanner:
             async with httpx.AsyncClient(
                 timeout=probe_timeout, verify=False, event_hooks=meter.hooks if meter else None
             ) as client:
+                # Single-page apps answer every address with their home page and HTTP 200. Learn
+                # what this site returns for an address that cannot exist, so that page is never
+                # mistaken for an exposed file.
+                fallbacks: set[bytes] = set()
+                for fake in (f"/veritas-{secrets.token_hex(6)}.txt", f"/veritas-{secrets.token_hex(6)}"):
+                    try:
+                        probe = await client.get(f"{base_url}{fake}", follow_redirects=False)
+                        if probe.status_code == 200:
+                            fallbacks.add(probe.content[:4096])
+                    except Exception:
+                        pass
+
                 async def check_path(path: str):
                     nonlocal responded
                     async with sem:
                         try:
                             resp = await client.get(f"{base_url}{path}", follow_redirects=False)
                             responded += 1
-                            if resp.status_code in (200, 301, 302) and len(resp.content) > 0:
-                                if "404" not in resp.text[:200].lower():
-                                    return path
+                            if path in self.PUBLIC_BY_DESIGN or resp.status_code != 200 or not resp.content:
+                                return None
+                            body = resp.content[:4096]
+                            if body in fallbacks:
+                                return None  # the site's catch-all page, not the file
+                            looks_like_page = body.lstrip()[:15].lower().startswith((b"<!doctype", b"<html"))
+                            if path in self.SECRET_FILES and looks_like_page:
+                                return None  # a secret file is never an HTML page
+                            if "404" in resp.text[:200].lower() or "not found" in resp.text[:300].lower():
+                                return None
+                            return path
                         except Exception:
                             pass
                     return None

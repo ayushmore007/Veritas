@@ -107,7 +107,8 @@ def test_public_demo_opens_only_the_safe_routes(env, monkeypatch, key):
         assert status.json()["public_demo"] is True and status.json()["auth_required"] is False
         assert c.get("/api/model").status_code != 401
         refused = 401 if key else 403
-        assert c.post("/api/scan", json={"target": "example.com"}).status_code == refused
+        # Scanning is public (the website scanner), but never of private networks.
+        assert c.post("/api/scan", json={"target": "10.0.0.5"}).status_code == 403
         assert c.delete("/api/scans/history").status_code == refused
         assert c.post("/api/webhooks/config", json={"url": "https://x.test"}).status_code == refused
         if key:

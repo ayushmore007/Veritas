@@ -5,6 +5,7 @@ import '@fontsource-variable/fraunces'
 import App from './App'
 import './index.css'
 import './veritas.css'
+import './tools.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

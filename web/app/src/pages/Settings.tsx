@@ -12,7 +12,7 @@ export default function Settings() {
   const testHook = useAction<any>()
   return (
     <>
-      <PageHead title="Settings" intro="Everything on this site works without signing in. The admin key only unlocks scanning, scoring uploads and webhooks." />
+      <PageHead title="Settings" intro="Everything on this site works without signing in, including website scans and the owner check. The admin key only unlocks the Detector's upload box and webhooks." />
       <div className="cols">
         <form className="card" onSubmit={(e) => { e.preventDefault(); setKey(key.trim()); check.run(() => api('/webhooks/config')) }}>
           <h2>Admin key</h2>

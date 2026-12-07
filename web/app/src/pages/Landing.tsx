@@ -195,6 +195,7 @@ export default function Landing() {
         <header className="lnav">
           <Link to="/" className="brand"><Logo /> Veritas</Link>
           <nav aria-label="Sections">
+            <Link to="/app/scan">Scan a site</Link>
             <a href="#how">How it works</a>
             <a href="#covers">What it covers</a>
             <a href="#evidence">Evidence</a>
@@ -209,6 +210,10 @@ export default function Landing() {
             <TextAnimate as="p" animation="blurInUp" by="line" delay={0.5} className="lead">
               Encrypted traffic hides its payload, so an AI defender has to read the little an attacker leaves visible, including fields the attacker writes. Veritas checks every decision against what the network actually measured, and overturns the ones the attacker talked it into.
             </TextAnimate>
+            <form className="scan-hero" onSubmit={(e) => { e.preventDefault(); const u = (new FormData(e.currentTarget).get('url') as string || '').trim(); nav(u ? `/app/scan?url=${encodeURIComponent(u)}` : '/app/scan') }}>
+              <input name="url" className="mono" placeholder="Scan your website: yoursite.com" aria-label="Website to scan" />
+              <button type="submit" className="cta">Scan <span>→</span></button>
+            </form>
             <div className="row" style={{ gap: '1rem', margin: '.4rem 0' }}>
               <OrganicButton href="/app" size="lg" label="Open the console" onClick={(e) => { e.preventDefault(); nav('/app') }} />
               <ExpandableScreenTrigger>

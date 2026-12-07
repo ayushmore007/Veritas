@@ -60,12 +60,21 @@ PUBLIC_ROUTES = {
     ("POST", "/api/arena/simulate"),
     ("POST", "/api/explain"),
     ("GET", "/api/monitor/stream"),
+    # The website scanner: anyone may scan, rate-limited, and private networks stay refused
+    # (check_target_allowed). Fixing is done by the site owner, never by Veritas.
+    ("POST", "/api/scan"),
+    ("POST", "/api/verify-fix"),
 }
+
+#: Public routes with an id in the path.
+PUBLIC_PREFIXES = (("GET", "/api/scan/jobs/"),)
 
 
 def _is_public_route(request: Request) -> bool:
     path = request.url.path.replace("/api/v1/", "/api/", 1)
-    return (request.method, path) in PUBLIC_ROUTES
+    return (request.method, path) in PUBLIC_ROUTES or any(
+        request.method == m and path.startswith(p) for m, p in PUBLIC_PREFIXES
+    )
 
 
 def require_auth(request: Request) -> None:

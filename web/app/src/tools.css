@@ -1,0 +1,26 @@
+/* Website scanner and owner check */
+.checks { display: grid; gap: .6rem; }
+.check { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; animation: rise .45s var(--ease-out) both; transition: border-color .25s, box-shadow .3s; }
+.check:nth-child(2) { animation-delay: .04s; }
+.check:nth-child(3) { animation-delay: .08s; }
+.check:nth-child(n+4) { animation-delay: .12s; }
+.check.fixable { border-left: 4px solid var(--danger); }
+.check.fixable:hover { box-shadow: 0 10px 22px rgba(31, 58, 46, .1); }
+.check-head { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; border: 0; background: none; padding: .85rem 1rem; font: inherit; color: inherit; cursor: pointer; }
+.check-head:disabled { cursor: default; opacity: 1; }
+.check-body { padding: 0 1rem 1.1rem; border-top: 1px dashed var(--line); padding-top: 1rem; }
+.fix-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.fix-steps li { display: grid; grid-template-columns: 28px 1fr; gap: .7rem; align-items: start; animation: slide-in .35s var(--ease-out) both; }
+.fix-n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 800; font-size: .85rem; box-shadow: inset 0 -2px 0 var(--hl); }
+.fix-code { position: relative; margin-top: .5rem; background: #142a20; color: #eaf1ea; border-radius: 10px; padding: .75rem 4.6rem .75rem .9rem; }
+.fix-code pre { margin: 0; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fix-code .btn { position: absolute; top: .45rem; right: .45rem; background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .25); }
+.fix-code .btn:hover { background: var(--hl); }
+.score-jump { font-weight: 700; animation: pop .5s var(--spring) both; }
+.wizard h2 { display: flex; align-items: center; gap: .6rem; margin-top: 0; }
+.wiz-n { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); color: var(--brand); font-family: system-ui, sans-serif; font-size: 1rem; font-weight: 800; }
+.wizard.active .wiz-n { background: var(--brand); color: #fff; }
+.wizard.done .wiz-n { background: var(--ok); color: #fff; }
+.scan-hero { display: flex; gap: .5rem; flex-wrap: wrap; margin: .9rem 0 .4rem; max-width: 34rem; }
+.scan-hero input { flex: 1 1 220px; width: auto; min-height: 52px; border-radius: 14px; font-size: 1.02rem; padding-inline: 1rem; border: 2px solid var(--brand); }
+.scan-hero .cta { margin: 0; min-height: 52px; }

@@ -15,9 +15,12 @@ const Inspect = lazy(() => import('./pages/Inspect'))
 const Detector = lazy(() => import('./pages/Detector'))
 const Ledger = lazy(() => import('./pages/Ledger'))
 const Scan = lazy(() => import('./pages/Scan'))
+const Owner = lazy(() => import('./pages/Owner'))
 const Settings = lazy(() => import('./pages/Settings'))
 
 const MENU: MenuItem[] = [
+  { id: 'scan', label: 'Scan a website', icon: '⌖', to: '/app/scan' },
+  { id: 'owner', label: 'Owner check', icon: '⚿', to: '/app/owner' },
   { id: 'overview', label: 'Overview', icon: '▦', to: '/app' },
   { id: 'defense', label: 'Defense', icon: '⛨', children: [
     { id: 'monitor', label: 'Live monitor', icon: '◉', to: '/app/monitor' },
@@ -25,10 +28,7 @@ const MENU: MenuItem[] = [
     { id: 'inspect', label: 'Inspect a flow', icon: '⌕', to: '/app/inspect' },
   ] },
   { id: 'models', label: 'Detector', icon: '◈', to: '/app/detector' },
-  { id: 'evidence', label: 'Evidence', icon: '✓', children: [
-    { id: 'ledger', label: 'Forensic ledger', icon: '⛓', to: '/app/ledger' },
-    { id: 'scan', label: 'Security scan', icon: '⌖', to: '/app/scan' },
-  ] },
+  { id: 'ledger', label: 'Forensic ledger', icon: '⛓', to: '/app/ledger' },
   { id: 'settings', label: 'Settings', icon: '⚙', to: '/app/settings' },
 ]
 
@@ -117,6 +117,7 @@ export default function App() {
         <Route path="detector" element={<Detector />} />
         <Route path="ledger" element={<Ledger />} />
         <Route path="scan" element={<Scan />} />
+        <Route path="owner" element={<Owner />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -17,13 +17,15 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from veritas import __version__
+from veritas.api import fixguides, logscan, owner
 from veritas.api.history import ScanHistory
 from veritas.api.security import (
+    _hostname_of,
     RateLimiter,
     check_target_allowed,
     client_id,
@@ -261,7 +263,8 @@ async def _run_scan(state: AppState, sentinel: SentinelState, target: str) -> di
     )
     await sentinel.after_scan(data)
     await asyncio.to_thread(state.history.record, data)
-    return data
+    # Guides are added after recording, so the stored history stays lean.
+    return fixguides.attach_guides(data)
 
 
 async def _scan_job(state: AppState, sentinel: SentinelState, job_id: str, target: str) -> None:
@@ -279,7 +282,7 @@ async def _scan_job(state: AppState, sentinel: SentinelState, job_id: str, targe
 
 @protected.get("/scans/history")
 def scan_history(request: Request) -> dict[str, Any]:
-    return {"history": _state(request).history.load()}
+    return {"history": [fixguides.attach_guides(r) for r in _state(request).history.load()]}
 
 
 @protected.delete("/scans/history")
@@ -461,6 +464,77 @@ async def analyze_pcap(request: Request, file: UploadFile = File(...), explain: 
     return {"model_version": det.info()["version"], "filename": file.filename, **result}
 
 
+
+# -- site owners: prove ownership, then analyse the site's own traffic ---------------------------------
+
+
+CAPTURE_MAGIC = {bytes.fromhex(h) for h in ("d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d", "0a0d0d0a")}
+
+
+class OwnerRequest(BaseModel):
+    host: str = Field(max_length=300)
+
+
+def _owner_host(raw: str) -> str:
+    """Ownership is per host name: `https://example.com/page` and `example.com` are one site."""
+    try:
+        host = _hostname_of(parse_target(raw))
+    except BadRequest as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    if not host:
+        raise HTTPException(status_code=400, detail="Enter a site address such as example.com.")
+    return host.lower()
+
+
+@router.post("/owner/challenge", dependencies=[Depends(_throttle("analyze_limiter"))])
+async def owner_challenge(body: OwnerRequest) -> dict[str, Any]:
+    """The token a site owner publishes to prove they control `host`."""
+    host = _owner_host(body.host)
+    await check_target_allowed(host)
+    return {"success": True, **owner.challenge(host)}
+
+
+@router.post("/owner/verify", dependencies=[Depends(_throttle("scan_limiter"))])
+async def owner_verify(body: OwnerRequest) -> dict[str, Any]:
+    host = _owner_host(body.host)
+    await check_target_allowed(host)
+    return {"success": True, **await owner.verify(host)}
+
+
+@router.post("/owner/analyze", dependencies=[Depends(_throttle("analyze_limiter"))])
+async def owner_analyze(
+    request: Request,
+    host: str = Form(...),
+    site_token: str = Form(...),
+    file: UploadFile = File(...),
+) -> dict[str, Any]:
+    """Traffic of a verified site: a packet capture (scored by the flow detector) or an access log."""
+    host = _owner_host(host)
+    if not owner.check_site_token(host, site_token):
+        raise HTTPException(status_code=403, detail="That site token does not belong to this site. Verify ownership first.")
+    data = await file.read(MAX_PCAP_BYTES + 1)
+    if len(data) > MAX_PCAP_BYTES:
+        raise HTTPException(status_code=413, detail="File too large.")
+    # pcap (either byte order, micro or nanosecond) or pcapng, by their first four bytes.
+    is_capture = data[:4] in CAPTURE_MAGIC
+    if is_capture:
+        det = _detector_or_503(request)
+        try:
+            result = await asyncio.to_thread(det.analyze_pcap_bytes, data, explain=True)
+        except InputError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"success": True, "host": host, "kind": "capture", "filename": file.filename,
+                "model_version": det.info()["version"], **result}
+    try:
+        text = data.decode("utf-8", errors="replace")
+    except Exception as exc:  # pragma: no cover - decode with replace does not raise
+        raise HTTPException(status_code=422, detail="Unreadable file.") from exc
+    report = logscan.analyse(text)
+    if report["requests"] == 0:
+        raise HTTPException(status_code=422, detail="This is neither a packet capture (.pcap/.pcapng) nor a web server access log.")
+    return {"success": True, "host": host, "filename": file.filename, **report}
+
+
 router.include_router(protected)
 
 
@@ -515,6 +589,9 @@ def create_app() -> FastAPI:
             # Pages revalidate; hashed build assets set their own long-lived header.
             response.headers["Cache-Control"] = "no-cache"
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        # A security scanner should pass its own checks (web/scanner.py; fixes in fixguides.py).
+        for name, value in fixguides.ALL_HEADERS:
+            response.headers.setdefault(name, value)
         return response
 
     @app.exception_handler(HTTPException)
