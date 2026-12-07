@@ -38,8 +38,51 @@ def allow_private_targets() -> bool:
     return os.environ.get("VERITAS_ALLOW_PRIVATE_TARGETS", "").strip().lower() in ("1", "true", "yes")
 
 
+def public_demo() -> bool:
+    """`VERITAS_PUBLIC_DEMO=1`: the hosted demo, where anyone may use the read-only and simulation
+    routes without a key. Everything that probes other hosts, stores uploads or changes state stays
+    behind `VERITAS_API_KEY` (and with no key set, is served to nobody)."""
+    return os.environ.get("VERITAS_PUBLIC_DEMO", "").strip().lower() in ("1", "true", "yes")
+
+
+#: Routes a public demo serves without a key. They read the lab twin, run lab flows through the
+#: engine, or report on them; none reaches outside the server or writes anything a visitor chose.
+PUBLIC_ROUTES = {
+    ("GET", "/api/status"),
+    ("GET", "/api/topology"),
+    ("GET", "/api/twin/flows"),
+    ("GET", "/api/model"),
+    ("GET", "/api/scans/history"),
+    ("GET", "/api/alerts/triage-metrics"),
+    ("GET", "/api/alerts/tripwire"),
+    ("GET", "/api/forensics/ledger"),
+    ("POST", "/api/forensics/verify"),
+    ("POST", "/api/arena/simulate"),
+    ("POST", "/api/explain"),
+    ("GET", "/api/monitor/stream"),
+}
+
+
+def _is_public_route(request: Request) -> bool:
+    path = request.url.path.replace("/api/v1/", "/api/", 1)
+    return (request.method, path) in PUBLIC_ROUTES
+
+
 def require_auth(request: Request) -> None:
     key = configured_key()
+    supplied = request.headers.get("x-api-key", "")
+    has_key = key is not None and secrets.compare_digest(supplied.encode(), key.encode())
+    if public_demo() and not has_key and _is_public_route(request):
+        # Keyless POSTs each run the full engine, so they are rationed per visitor.
+        if request.method == "POST":
+            wait = PUBLIC_LIMITER.check(request.client.host if request.client else "unknown")
+            if wait is not None:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Too many requests; try again in {int(wait) + 1} s.",
+                    headers={"Retry-After": str(int(wait) + 1)},
+                )
+        return
     if key is None:
         host = request.client.host if request.client else ""
         if host not in LOOPBACK_CLIENTS:
@@ -48,8 +91,7 @@ def require_auth(request: Request) -> None:
                 detail="This server has no VERITAS_API_KEY set, so it only serves loopback clients.",
             )
         return
-    supplied = request.headers.get("x-api-key", "")
-    if not secrets.compare_digest(supplied.encode(), key.encode()):
+    if not has_key:
         raise HTTPException(status_code=401, detail="Missing or invalid X-API-Key.")
 
 
@@ -73,6 +115,9 @@ class RateLimiter:
                 return None
             self._state[client] = (tokens, now)
             return (1.0 - tokens) / self.rate
+
+
+PUBLIC_LIMITER = RateLimiter(per_minute=20)
 
 
 def client_id(request: Request) -> str:

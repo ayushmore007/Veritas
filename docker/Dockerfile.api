@@ -1,5 +1,6 @@
 # Veritas backend: website + REST API + trained model.  Build from the repo root:
 #   docker build -f docker/Dockerfile.api -t veritas-api .
+# Hosted demo (Render, see render.yaml): run with VERITAS_PUBLIC_DEMO=1.
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
@@ -8,17 +9,24 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml README.md requirements.txt ./
+COPY pyproject.toml requirements.txt ./
 COPY src ./src
 COPY config ./config
 COPY web ./web
 COPY models ./models
-RUN pip install ".[api]" && useradd --create-home veritas && mkdir -p data && chown -R veritas /app/data
+# lime's legacy setup.py needs an older setuptools and no build isolation (same as CI).
+RUN pip install "setuptools<81" wheel \
+    && pip install --no-build-isolation lime \
+    && pip install ".[api]" \
+    && useradd --create-home veritas
+# The lab digital twin (744 measured flows) the arena, monitor and inspect views run on.
+COPY deploy/twin.db ./data/processed/twin/twin.db
+RUN chown -R veritas /app/data
 USER veritas
 
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD python -c "import os, urllib.request as u; u.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/api/health', timeout=3)"
 
-# Binding 0.0.0.0 makes the server refuse to start unless VERITAS_API_KEY is set.
-CMD ["veritas-api", "--host", "0.0.0.0", "--port", "8000", "--no-browser"]
+# Binds $PORT (default 8000). Binding 0.0.0.0 needs VERITAS_API_KEY or VERITAS_PUBLIC_DEMO=1.
+CMD ["veritas-api", "--host", "0.0.0.0", "--no-browser"]

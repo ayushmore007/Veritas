@@ -28,6 +28,7 @@ from veritas.api.security import (
     check_target_allowed,
     client_id,
     configured_key,
+    public_demo,
     require_auth,
 )
 from veritas.api.sentinel import SentinelState, new_job, update_job
@@ -69,10 +70,6 @@ STATIC_FILES = {
 
 #: Sent by the current web dashboard on every API call (see the no_store middleware).
 CURRENT_UI = "2"
-
-#: Origin of the bundled Android shell (WebViewAssetLoader). Allowed by default so the app can
-#: reach a backend on the host; anything else must be listed in VERITAS_CORS_ORIGINS.
-ANDROID_APP_ORIGIN = "https://appassets.androidplatform.net"
 
 logger = logging.getLogger("veritas.api")
 MAX_CONCURRENT_SCANS = 3
@@ -189,7 +186,8 @@ def status(request: Request) -> dict[str, Any]:
         "model_ready": model_ready,
         "active_preventions": sorted(state.active_preventions),
         "persistent_scans_count": len(state.history.load()),
-        "auth_required": configured_key() is not None,
+        "auth_required": configured_key() is not None and not public_demo(),
+        "public_demo": public_demo(),
     }
 
 
@@ -480,12 +478,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Same-origin by default. Native mobile clients do not need CORS; list origins only for
-    # something like Expo web in development: VERITAS_CORS_ORIGINS=http://localhost:8081
+    # Same-origin by default. The native Android app does not need CORS; list origins only for a
+    # browser client served from elsewhere: VERITAS_CORS_ORIGINS=http://localhost:5173
     import os
 
     origins = [o.strip() for o in os.environ.get("VERITAS_CORS_ORIGINS", "").split(",") if o.strip()]
-    origins.append(ANDROID_APP_ORIGIN)
     if origins:
         from fastapi.middleware.cors import CORSMiddleware
 

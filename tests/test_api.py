@@ -11,6 +11,7 @@ from scapy.all import IP, UDP, Ether, wrpcap
 
 from tests.test_training import _rec  # synthetic corpus builder
 from veritas.api import app as app_mod
+from veritas.api.security import RateLimiter
 from veritas.capture.records import EnrichedFlowRegistry
 from veritas.training.pipeline import TrainingConfig, run_training
 from web.scanner import ScanReport, SecurityTestResult
@@ -92,6 +93,33 @@ def test_with_a_key_it_is_required_everywhere(env, monkeypatch):
         assert c.get("/api/v1/status", headers={"X-API-Key": "wrong"}).status_code == 401
         ok = c.get("/api/v1/status", headers={"X-API-Key": "s3cret"})
         assert ok.status_code == 200 and ok.json()["auth_required"] is True
+
+
+@pytest.mark.parametrize("key", [None, "s3cret"])
+def test_public_demo_opens_only_the_safe_routes(env, monkeypatch, key):
+    """A hosted demo needs no key for reading and simulating, and never lets a visitor scan."""
+    monkeypatch.setenv("VERITAS_PUBLIC_DEMO", "1")
+    if key:
+        monkeypatch.setenv("VERITAS_API_KEY", key)
+    with TestClient(app_mod.create_app(), client=("203.0.113.9", 5)) as c:
+        status = c.get("/api/v1/status")
+        assert status.status_code == 200
+        assert status.json()["public_demo"] is True and status.json()["auth_required"] is False
+        assert c.get("/api/model").status_code != 401
+        refused = 401 if key else 403
+        assert c.post("/api/scan", json={"target": "example.com"}).status_code == refused
+        assert c.delete("/api/scans/history").status_code == refused
+        assert c.post("/api/webhooks/config", json={"url": "https://x.test"}).status_code == refused
+        if key:
+            assert c.delete("/api/scans/history", headers={"X-API-Key": key}).status_code == 200
+
+
+def test_public_demo_rations_engine_runs_per_visitor(env, monkeypatch):
+    monkeypatch.setenv("VERITAS_PUBLIC_DEMO", "1")
+    monkeypatch.setattr("veritas.api.security.PUBLIC_LIMITER", RateLimiter(per_minute=2))
+    with TestClient(app_mod.create_app(), client=("203.0.113.9", 5)) as c:
+        codes = [c.post("/api/forensics/verify").status_code for _ in range(3)]
+    assert codes[:2] == [200, 200] and codes[2] == 429
 
 
 def test_both_mount_points_serve_the_same_api(client):

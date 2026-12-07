@@ -1,0 +1,21 @@
+# Render Blueprint for the hosted Veritas demo (website + API).
+# Render dashboard -> New -> Blueprint -> pick this repository.
+#
+# Public demo mode: anyone can use the dashboard, live monitor, red-team arena and inspector without
+# a key. Scanning other hosts, uploads, webhooks and anything that changes state need the generated
+# VERITAS_API_KEY (Render dashboard -> veritas -> Environment). Ollama does not run here, so the AI
+# agent is the offline stand-in and every response says so.
+services:
+  - type: web
+    name: veritas
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile.api
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: VERITAS_PUBLIC_DEMO
+        value: "1"
+      - key: VERITAS_API_KEY
+        generateValue: true
