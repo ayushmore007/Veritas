@@ -22,8 +22,8 @@ class ApiException(message: String) : Exception(message)
 class VeritasApi(private val settings: SettingsStore) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        // The arena and explain calls run the full engine; with a real LLM that takes a while.
+        // The hosted demo sleeps when idle; the first request waits while it wakes (up to a minute).
+        .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .build()
 
@@ -42,8 +42,8 @@ class VeritasApi(private val settings: SettingsStore) {
             client.newCall(request).execute()
         } catch (e: IOException) {
             throw ApiException(
-                "Can't reach the Veritas server at ${settings.baseUrl}. Make sure it is running and " +
-                    "your phone is on the same Wi-Fi."
+                if (settings.usingHosted) "Can't reach Veritas. Check your internet connection and try again."
+                else "Can't reach the server at ${settings.baseUrl}. Make sure it is running and reachable from this phone."
             )
         }
         response.use { parse(it) }
@@ -117,7 +117,7 @@ class VeritasApi(private val settings: SettingsStore) {
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                 val reason = when (response?.code) {
                     401, 403 -> "The server needs an API key. Add it in Settings."
-                    else -> "Live feed disconnected. Check that the server is running."
+                    else -> "Live feed disconnected. Check your connection, then tap Resume."
                 }
                 onState(false, reason)
             }

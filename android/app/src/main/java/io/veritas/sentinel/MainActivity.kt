@@ -61,7 +61,7 @@ import io.veritas.sentinel.ui.screens.SettingsScreen
 import io.veritas.sentinel.ui.theme.VeritasTheme
 
 object BuildConfigInfo {
-    const val VERSION = "2.0.0"
+    const val VERSION = "2.1.0"
 }
 
 class MainActivity : ComponentActivity() {

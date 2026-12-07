@@ -172,11 +172,22 @@ class SettingsViewModel(private val api: VeritasApi, private val settings: Setti
 
     val url get() = settings.baseUrl
     val key get() = settings.apiKey
+    val usingHosted get() = settings.usingHosted
 
-    /** Saves, then checks the server answers with those settings. */
+    /** Saves a custom server, then checks it answers with those settings. */
     fun saveAndTest(url: String, key: String) {
         settings.baseUrl = url
         settings.apiKey = key
+        check()
+    }
+
+    /** Back to the hosted demo, forgetting any custom server and key. */
+    fun useHosted() {
+        settings.resetToHosted()
+        check()
+    }
+
+    fun check() {
         _test.value = Load.Loading
         viewModelScope.launch {
             _test.value = try {

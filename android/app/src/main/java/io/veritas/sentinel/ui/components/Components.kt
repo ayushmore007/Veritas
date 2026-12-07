@@ -34,7 +34,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -213,8 +217,16 @@ fun KeyValue(key: String, value: String, modifier: Modifier = Modifier, valueSty
     }
 }
 
+/** The hosted demo sleeps when idle; say so once a load takes longer than a normal request. */
+const val WAKING_HINT = "Waking up the server. After a quiet spell this takes up to a minute."
+
 @Composable
-fun LoadingState(message: String = "Loading…", modifier: Modifier = Modifier) {
+fun LoadingState(message: String = "Loading…", modifier: Modifier = Modifier, slowHint: String? = WAKING_HINT) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(5_000)
+        slow = true
+    }
     Column(
         modifier.fillMaxWidth().padding(vertical = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -222,6 +234,15 @@ fun LoadingState(message: String = "Loading…", modifier: Modifier = Modifier) 
     ) {
         CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (slow && slowHint != null) {
+            Text(
+                slowHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+        }
     }
 }
 

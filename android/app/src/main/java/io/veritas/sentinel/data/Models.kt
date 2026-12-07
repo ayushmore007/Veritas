@@ -46,6 +46,7 @@ data class Status(
     val preventions: List<String>,
     val scans: Int,
     val authRequired: Boolean,
+    val publicDemo: Boolean,
 ) {
     companion object {
         fun from(j: JSONObject) = Status(
@@ -57,6 +58,7 @@ data class Status(
             preventions = j.optJSONArray("active_preventions").strings(),
             scans = j.optInt("persistent_scans_count"),
             authRequired = j.optBoolean("auth_required"),
+            publicDemo = j.optBoolean("public_demo"),
         )
     }
 }
