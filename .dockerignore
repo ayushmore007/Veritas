@@ -1,0 +1,12 @@
+# Keep the build context small: the image needs src/, config/, models/, web/ (sources) and deploy/.
+.git
+.venv
+data
+android
+docs
+tests
+scripts
+**/__pycache__
+**/node_modules
+web/dist
+*.apk

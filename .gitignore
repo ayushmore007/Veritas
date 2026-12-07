@@ -47,3 +47,7 @@ Thumbs.db
 # Build output
 *.apk
 *.aab
+
+# Website build output (built in Docker, or with `npm run build` in web/app)
+web/dist/
+node_modules/

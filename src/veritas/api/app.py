@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from veritas import __version__
@@ -58,18 +58,23 @@ WEB_DIR = ROOT / "web"
 CONFIG_FILE = ROOT / "config" / "testbed.yaml"
 TWIN_DB = ROOT / "data" / "processed" / "twin" / "twin.db"
 
-#: Static files the website needs. An allow-list, not a directory mount: `web/` also holds
-#: Python source that has no business being downloadable.
-STATIC_FILES = {
-    "app.js": "application/javascript",
-    "styles.css": "text/css",
-    "manifest.webmanifest": "application/manifest+json",
-    "sw.js": "application/javascript",
-    "icon.svg": "image/svg+xml",
-}
+#: The website: a Vite build of web/app in web/dist. Served from that directory only, never from
+#: web/ itself, which also holds Python source that has no business being downloadable.
+DIST_DIR = WEB_DIR / "dist"
+
+#: Browsers that loaded an earlier dashboard keep a cache-first service worker; this replacement
+#: unregisters itself and reloads its pages, so they fall through to the current site.
+RETIRED_SERVICE_WORKER = """
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  for (const key of await caches.keys()) await caches.delete(key);
+  await self.registration.unregister();
+  for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
+})()));
+"""
 
 #: Sent by the current web dashboard on every API call (see the no_store middleware).
-CURRENT_UI = "2"
+CURRENT_UI = "3"
 
 logger = logging.getLogger("veritas.api")
 MAX_CONCURRENT_SCANS = 3
@@ -506,7 +511,8 @@ def create_app() -> FastAPI:
                     and request.headers.get("x-veritas-ui") != CURRENT_UI
                     and not request.url.path.endswith("/monitor/stream")):  # EventSource sends no headers
                 response.headers["Clear-Site-Data"] = '"cache", "storage"'
-        else:
+        elif "cache-control" not in response.headers:
+            # Pages revalidate; hashed build assets set their own long-lived header.
             response.headers["Cache-Control"] = "no-cache"
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
@@ -524,17 +530,28 @@ def create_app() -> FastAPI:
         app.include_router(router, prefix=prefix)
         app.include_router(sentinel_router, prefix=prefix)
 
-    @app.get("/", include_in_schema=False)
-    def index() -> FileResponse:
-        return FileResponse(WEB_DIR / "index.html", media_type="text/html")
-
-    @app.get("/{name}", include_in_schema=False)
-    def static_file(name: str) -> FileResponse:
-        media = STATIC_FILES.get(name)
-        path = WEB_DIR / name
-        if media is None or not path.is_file():
+    def site_file(relative: str) -> FileResponse:
+        path = (DIST_DIR / relative).resolve()
+        if not path.is_file() or not path.is_relative_to(DIST_DIR.resolve()):
             raise HTTPException(status_code=404, detail="Not found")
-        return FileResponse(path, media_type=media)
+        response = FileResponse(path)
+        if relative.startswith("assets/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"  # hashed names
+        return response
+
+    @app.get("/sw.js", include_in_schema=False)
+    def retired_service_worker() -> Response:
+        return Response(RETIRED_SERVICE_WORKER, media_type="application/javascript")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def website(path: str) -> FileResponse:
+        # Files of the build by name; any other page path is a client-side route of the single-page
+        # app, which index.html resolves. Unknown API paths stay 404s rather than turning into HTML.
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(status_code=404, detail="Not found")
+        if path and "." in path.rsplit("/", 1)[-1]:
+            return site_file(path)
+        return site_file("index.html")
 
     return app
 

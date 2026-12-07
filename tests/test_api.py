@@ -181,11 +181,25 @@ def test_prevention_registers(client):
 # -- static site -----------------------------------------------------------------------------
 
 
-def test_website_is_served_but_source_files_are_not(client):
+def test_website_is_served_but_source_files_are_not(client, tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<div id=root></div>")
+    (dist / "assets" / "index-abc.js").write_text("console.log(1)")
+    (tmp_path / "secret.py").write_text("KEY = 1")
+    monkeypatch.setattr(app_mod, "DIST_DIR", dist)
     assert client.get("/").status_code == 200
-    assert client.get("/app.js").status_code == 200
-    for hidden in ("scanner.py", "server.py", "../pyproject.toml"):
+    page = client.get("/app/monitor")  # a client-side route: the single-page app answers it
+    assert page.status_code == 200 and "root" in page.text
+    asset = client.get("/assets/index-abc.js")
+    assert asset.status_code == 200 and "immutable" in asset.headers["cache-control"]
+    for hidden in ("scanner.py", "server.py", "../secret.py", "assets/../../secret.py", "api/nope"):
         assert client.get(f"/{hidden}").status_code == 404
+
+
+def test_the_retired_service_worker_removes_itself(client):
+    r = client.get("/sw.js")
+    assert r.status_code == 200 and "unregister" in r.text
 
 
 # -- ML endpoints --------------------------------------------------------------------------------
