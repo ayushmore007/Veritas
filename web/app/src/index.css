@@ -234,19 +234,7 @@ mark.hl { background-size: 0 100%; background-repeat: no-repeat; background-posi
 }
 
 /* official-style notice bar */
-.top .ticker { flex: 1 1 320px; min-width: 0; }
-.ticker { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--brand); border-radius: 6px; background: var(--surface); overflow: hidden; box-shadow: 0 1px 0 var(--brand), 0 6px 16px rgba(31,58,46,.12); animation: pop .6s var(--ease-out) both; }
-.ticker-tag { position: relative; display: flex; align-items: center; gap: .5rem; padding: .35rem 1.1rem .35rem .75rem; background: var(--brand); color: var(--accent-contrast); font-size: .74rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); margin-right: -6px; z-index: 1; }
-.ticker-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--hl); animation: pulse-hl 1.6s ease-out infinite; }
 @keyframes pulse-hl { 0% { box-shadow: 0 0 0 0 rgba(200,116,63,.8); } 100% { box-shadow: 0 0 0 9px rgba(200,116,63,0); } }
-.ticker-view { position: relative; flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; padding-left: .6rem; mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 24px), transparent 100%); }
-.ticker-track { display: inline-flex; white-space: nowrap; animation: ticker 48s linear infinite; will-change: transform; }
-.ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
-.ticker-item { display: inline-flex; align-items: center; gap: .55rem; padding-right: 2.2rem; font-size: .88rem; font-weight: 600; }
-.ticker-item::before { content: ''; width: 7px; height: 7px; background: var(--hl); border: 1px solid var(--brand); transform: rotate(45deg); flex: none; }
-.ticker-item b { color: var(--brand); font-weight: 800; }
-@keyframes ticker { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .ticker-track { animation: none !important; } .ticker-view { overflow-x: auto; } }
 
 /* ---------- green and terracotta refinements ---------- */
 .side { background: linear-gradient(180deg, #fffcf6 0%, #f1ebdd 100%); }
@@ -318,7 +306,7 @@ mark.hl { background-size: 0 100%; background-repeat: no-repeat; background-posi
 /* tables refresh without flicker */
 .tablewrap { transition: opacity .2s; }
 .tablewrap.refreshing { opacity: .55; }
-@media (max-width: 860px) { .cmd-wrap { width: 150px; } .ticker { display: none; } .top { flex-wrap: wrap; } }
+@media (max-width: 860px) { .cmd-wrap { width: 150px; } .top { flex-wrap: wrap; } }
 
 /* ---------- landing and shell, built on the registry components ---------- */
 .dotbg { position: fixed; inset: 0; z-index: 0; pointer-events: none; -webkit-mask-image: radial-gradient(ellipse at 50% 35%, #000 0%, rgba(0,0,0,.55) 55%, rgba(0,0,0,.2) 100%); mask-image: radial-gradient(ellipse at 50% 35%, #000 0%, rgba(0,0,0,.55) 55%, rgba(0,0,0,.2) 100%); }

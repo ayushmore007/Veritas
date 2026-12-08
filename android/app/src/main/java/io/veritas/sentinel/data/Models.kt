@@ -404,7 +404,7 @@ data class SiteCheck(
     val needsFix: Boolean get() = guide != null
 }
 
-data class SiteReport(val host: String, val score: Int, val verdict: String, val timestamp: String, val checks: List<SiteCheck>, val incomplete: Boolean) {
+data class SiteReport(val host: String, val score: Int, val verdict: String, val timestamp: String, val checks: List<SiteCheck>, val incomplete: Boolean, val blockedBy: String) {
     companion object {
         fun from(j: JSONObject) = SiteReport(
             host = j.str("hostname") ?: "",
@@ -412,6 +412,7 @@ data class SiteReport(val host: String, val score: Int, val verdict: String, val
             verdict = j.str("posture_verdict") ?: "",
             timestamp = j.str("scan_timestamp") ?: "",
             incomplete = j.optBoolean("incomplete_evaluation"),
+            blockedBy = j.str("blocked_by") ?: "",
             checks = j.optJSONArray("tests").mapObjects { t ->
                 val g = t.obj("guide")
                 SiteCheck(

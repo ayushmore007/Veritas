@@ -23,6 +23,8 @@ import numpy as np
 
 from veritas.baselines.model import BaselineClassifier
 from veritas.features import behavioural_features
+from veritas.flow_explain import explain as explain_flow
+from veritas.flow_explain import load_reference
 from veritas.testbed.config import project_root
 
 MAX_ROWS = 5000
@@ -218,11 +220,13 @@ class FlowDetector:
         if any(c in self.model.feature_cols for c in ENTROPY_FIELDS):
             add_entropy_features(pcap, flows)
         verdicts = self.predict(flows[:MAX_ROWS], explain=explain)
+        reference = load_reference(self.directory)
         results = []
         for flow, verdict in zip(flows, verdicts, strict=False):
             results.append(
                 {
                     **verdict,
+                    "explanation": explain_flow(flow, verdict, reference),
                     "flow_id": f"{flow.get('src_ip')}:{flow.get('src_port')}->"
                     f"{flow.get('dst_ip')}:{flow.get('dst_port')}",
                     "src_ip": flow.get("src_ip"),

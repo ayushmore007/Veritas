@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api'
-import { Count, ErrorBox, featureLabel, Loading, num, PageHead, pct, Ring, useAction, useFetch, VerdictBadge } from '../components/ui'
+import { Count, ErrorBox, featureLabel, FlowWhy, Loading, num, PageHead, pct, Ring, useAction, useFetch, VerdictBadge } from '../components/ui'
 
 const rateLine = (r: any) => (r ? `${r.hits} of ${r.total} · 95% interval ${pct(r.ci95?.[0])}–${pct(r.ci95?.[1])}` : '')
 
@@ -11,11 +11,11 @@ function Scores({ rows }: { rows: any[] }) {
       <h2>{rows.length} flows scored, {bad} malicious</h2>
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Flow</th><th>Verdict</th><th className="num">P(malicious)</th><th>Main drivers</th></tr></thead>
+          <thead><tr><th>Flow</th><th>Verdict</th><th className="num">P(malicious)</th><th>Why</th></tr></thead>
           <tbody>{rows.map((r, i) => (
             <tr key={r.flow_id ?? i}>
               <td className="mono">{String(r.flow_id ?? i).slice(0, 10)}</td><td><VerdictBadge v={r.verdict} /></td><td className="num">{num(r.malicious_probability)}</td>
-              <td>{(r.top_features ?? []).slice(0, 3).map((f: any) => `${featureLabel(f.feature)} ${f.contribution > 0 ? '+' : ''}${num(f.contribution)}`).join(', ') || r.warning || '—'}</td>
+              <td><FlowWhy f={r} /></td>
             </tr>
           ))}</tbody>
         </table>

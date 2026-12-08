@@ -155,3 +155,19 @@ export function featureLabel(name: string): string {
   const out = name.split('_').filter(Boolean).map((w) => WORDS[w.toLowerCase()] ?? w).join(' ').replace(' /s', '/s')
   return out.charAt(0).toUpperCase() + out.slice(1)
 }
+
+/** The detector's plain-language reason for one flow: what it looks like, and the measured evidence. */
+export function FlowWhy({ f }: { f: any }) {
+  const e = f.explanation
+  if (!e) return <>{(f.top_features ?? []).slice(0, 3).map((t: any) => featureLabel(t.feature)).join(', ') || f.warning || '—'}</>
+  const flagged = f.verdict === 'malicious'
+  return (
+    <div style={{ minWidth: 260 }}>
+      <span className={flagged ? '' : 'muted'} style={{ fontWeight: flagged ? 600 : 400 }}>{e.summary}</span>
+      {flagged && e.reasons?.length > 0 && (
+        <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.1rem', fontSize: '.85rem' }}>{e.reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>
+      )}
+      {f.warning && <div className="muted" style={{ fontSize: '.8rem' }}>{f.warning}</div>}
+    </div>
+  )
+}

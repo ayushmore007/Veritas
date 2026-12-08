@@ -11,8 +11,8 @@ android {
         applicationId = "io.veritas.sentinel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "3.1.1"
+        versionCode = 7
+        versionName = "3.1.2"
         vectorDrawables { useSupportLibrary = true }
     }
 

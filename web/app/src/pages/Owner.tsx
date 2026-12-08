@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { ErrorBox, featureLabel, num, useAction, VerdictBadge } from '../components/ui'
+import { ErrorBox, FlowWhy, num, useAction, VerdictBadge } from '../components/ui'
 
 const SEV: Record<string, string> = { critical: 'b-danger', high: 'b-danger', medium: 'b-warn', low: 'b-neutral' }
 
@@ -158,18 +158,18 @@ function CaptureResult({ a }: { a: any }) {
       </div>
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Connection</th><th>Verdict</th><th className="num">Risk</th><th>Why (main signals)</th></tr></thead>
+          <thead><tr><th>Connection</th><th>Verdict</th><th className="num">Risk</th><th>Why</th></tr></thead>
           <tbody>{flows.map((f, i) => (
             <tr key={f.flow_id ?? i}>
               <td className="mono">{f.src_ip}:{f.src_port} → {f.dst_ip}:{f.dst_port}<div className="muted" style={{ fontSize: '.8rem' }}>{f.packets} packets · {num(f.duration_s)} s</div></td>
               <td><VerdictBadge v={f.verdict} /></td>
               <td className="num">{Math.round((f.malicious_probability ?? 0) * 100)}%</td>
-              <td>{(f.top_features ?? []).slice(0, 3).map((t: any) => featureLabel(t.feature)).join(', ') || '—'}</td>
+              <td><FlowWhy f={f} /></td>
             </tr>
           ))}</tbody>
         </table>
       </div>
-      <p className="muted" style={{ fontSize: '.85rem', margin: 0 }}>The detector was trained on lab traffic; on other networks treat its verdicts as leads to investigate, not proof.</p>
+      <p className="muted" style={{ fontSize: '.85rem', margin: 0 }}>Veritas flags connections; it never blocks them. The detector was trained on lab traffic, so on other networks treat its verdicts as leads to investigate, not proof.</p>
     </div>
   )
 }

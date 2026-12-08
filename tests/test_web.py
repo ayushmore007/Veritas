@@ -131,3 +131,38 @@ def test_injection_screen_covers_every_server_controlled_header(headers, flagged
         LiveSecurityScanner()._test_metadata_injection_resilience("example.test", headers)
     )
     assert (res["test"].status == "failed") is flagged
+
+
+AMAZON_BLOCK = (b"<!DOCTYPE html><html><head><title>Amazon.com</title></head><body><!-- To discuss "
+                b"automated access to Amazon data please contact api-services-support@amazon.com. --></body></html>")
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "body", "vendor"),
+    [
+        (200, {}, AMAZON_BLOCK, "Amazon"),
+        (403, {}, b"<html><title>Just a moment...</title><script src='/cdn-cgi/challenge-platform/x.js'>", "Cloudflare"),
+        (403, {"cf-mitigated": "challenge"}, b"", "Cloudflare"),
+        (202, {"x-amzn-waf-action": "challenge"}, b"", "AWS WAF"),
+        (202, {}, b"<html><script>solve()</script></html>", "an unidentified bot-protection service"),
+        (200, {}, b"<!doctype html><title>Shop</title><form>captcha on login</form>", None),
+        (202, {}, b"x" * 20000, None),
+    ],
+)
+def test_bot_walls_are_recognised(status, headers, body, vendor):
+    resp = httpx.Response(status, headers=headers, content=body, request=httpx.Request("GET", "https://example.test"))
+    assert scanner_mod.bot_wall(resp) == vendor
+
+
+def test_a_bot_wall_is_not_graded_as_the_site(monkeypatch):
+    """A challenge page lacks the site's headers; the scan must say so, not deduct for them."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["user-agent"] == scanner_mod.SCANNER_UA
+        return httpx.Response(200, content=AMAZON_BLOCK)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(scanner_mod.httpx, "AsyncClient",
+                        lambda **kw: real_client(**{**kw, "transport": httpx.MockTransport(handler)}))
+    res = asyncio.run(LiveSecurityScanner()._test_http_security("example.test", 443, True))
+    assert res["blocked_by"] == "Amazon"
+    assert [(t.id, t.status, t.score_impact) for t in res["tests"]] == [("TEST-BOT-WALL", "info", 0)]

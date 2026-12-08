@@ -30,6 +30,46 @@ LIVE_SCAN_DB_PATH = ROOT / "data" / "processed" / "twin" / "live_scans.db"
 
 logger = logging.getLogger("veritas.scanner")
 
+#: The scanner always says what it is. It never poses as a browser to get past a site's bot
+#: protection; owners who want a full audit can allow this agent through their firewall.
+SCANNER_UA = "Veritas-Scanner/1.0 (+https://veritas-tqvq.onrender.com)"
+SCANNER_HEADERS = {"User-Agent": SCANNER_UA}
+
+#: Text found only on the challenge or block pages of common bot-protection services.
+BOT_WALL_MARKERS = {
+    "automated access to amazon data": "Amazon",
+    "/errors/validatecaptcha": "Amazon",
+    "<title>robot check</title>": "Amazon",
+    "/cdn-cgi/challenge-platform/": "Cloudflare",
+    "<title>just a moment...</title>": "Cloudflare",
+    "attention required! | cloudflare": "Cloudflare",
+    "_incapsula_resource": "Imperva",
+    "captcha-delivery.com": "DataDome",
+    "px-captcha": "HUMAN (PerimeterX)",
+    "sec-if-cpt-container": "Akamai",
+    "errors.edgesuite.net": "Akamai",
+}
+
+
+def bot_wall(resp: httpx.Response) -> str | None:
+    """
+    Name the bot-protection service when `resp` is its challenge or block page, not the site.
+
+    Such a page carries the protection service's headers, not the site's, so grading it would
+    blame the site for headers it does send to real visitors.
+    """
+    if resp.headers.get("cf-mitigated", "").lower() == "challenge":
+        return "Cloudflare"
+    if resp.headers.get("x-amzn-waf-action", "").lower() in ("captcha", "challenge"):
+        return "AWS WAF"
+    body = resp.content[:30000].decode("utf-8", "ignore").lower()
+    for marker, vendor in BOT_WALL_MARKERS.items():
+        if marker in body:
+            return vendor
+    if resp.status_code == 202 and len(resp.content) < 10000:
+        return "an unidentified bot-protection service"  # 202 with a stub page: a JS challenge
+    return None
+
 
 def calculate_entropy(data: bytes) -> float:
     """Calculate Shannon entropy in bits per byte."""
@@ -150,6 +190,8 @@ class ScanReport:
     recommended_preventions: list[dict[str, Any]] = field(default_factory=list)
     applied_preventions: list[str] = field(default_factory=list)
     incomplete_evaluation: bool = False
+    #: The bot-protection service that answered instead of the site, when one did.
+    blocked_by: str = ""
     traffic_class: str = "unlabeled"
     claims_verification: dict[str, Any] = field(default_factory=dict)
     tripwire_event: dict[str, Any] = field(default_factory=dict)
@@ -195,7 +237,7 @@ class LiveSecurityScanner:
         url = f"{scheme}://{hostname}" + ("" if port in (80, 443) else f":{port}")
         try:
             async with httpx.AsyncClient(timeout=60.0, verify=False, follow_redirects=False) as client:
-                await client.get(url, headers={"User-Agent": "Veritas-Scanner/1.0"})
+                await client.get(url, headers=SCANNER_HEADERS)
         except Exception:
             pass  # the checks themselves report what is unreachable
 
@@ -328,6 +370,7 @@ class LiveSecurityScanner:
         http_res = await self._test_http_security(hostname, port, use_https, meter)
         tests.extend(http_res["tests"])
         raw_headers = http_res.get("headers", {})
+        blocked_by = http_res.get("blocked_by", "")
         metadata_untrusted.update(http_res.get("untrusted_metadata", {}))
 
         # 5. Sensitive Path Fuzzing & Reconnaissance
@@ -379,12 +422,17 @@ class LiveSecurityScanner:
                 has_errored_tests = True
 
         score = max(5, min(100, score))
-        if has_errored_tests:
+        incomplete = has_errored_tests or bool(blocked_by)
+        if incomplete:
             # Checks that never ran cannot count as passed: an unreachable site must not score 100.
             score = min(score, 50)
 
         # Multi-state posture & traffic classification (Issues 9 & 10)
-        if has_errored_tests:
+        if blocked_by:
+            posture = "NOT ASSESSED (BOT PROTECTION)"
+            posture_class = "health-warning"
+            traffic_class = "incomplete"
+        elif has_errored_tests:
             posture = "INCOMPLETE AUDIT (TESTS ERRORED)"
             posture_class = "health-warning"
             traffic_class = "incomplete"
@@ -576,7 +624,8 @@ class LiveSecurityScanner:
             vulnerabilities_count=vuln_counts,
             recommended_preventions=preventions,
             applied_preventions=[],
-            incomplete_evaluation=has_errored_tests,
+            incomplete_evaluation=incomplete,
+            blocked_by=blocked_by,
             traffic_class=traffic_class,
             claims_verification=claims_verification,
             tripwire_event=tripwire_event,
@@ -897,6 +946,7 @@ class LiveSecurityScanner:
                 timeout=self.timeout,
                 follow_redirects=True,
                 verify=True,
+                headers=SCANNER_HEADERS,
                 event_hooks=meter.hooks if meter else None,
             ) as client:
                 resp = await client.get(url)
@@ -909,6 +959,7 @@ class LiveSecurityScanner:
                     timeout=self.timeout,
                     follow_redirects=True,
                     verify=False,
+                    headers=SCANNER_HEADERS,
                     event_hooks=meter.hooks if meter else None,
                 ) as unverified_client:
                     resp = await unverified_client.get(url)
@@ -986,6 +1037,30 @@ class LiveSecurityScanner:
             }
             if not verified_tls and use_https:
                 untrusted_meta["tls_verification"] = "FAILED (Observed via unverified diagnostic probe)"
+
+            vendor = bot_wall(resp)
+            if vendor:
+                # The headers below would be the protection service's, not the site's: grade nothing.
+                tests.append(
+                    SecurityTestResult(
+                        id="TEST-BOT-WALL",
+                        name="Security Headers (not checked)",
+                        category="HTTP Security Headers",
+                        status="info",
+                        score_impact=0,
+                        metric="Page Served to Scanner",
+                        observed_value=f"Blocked by {vendor} bot protection: the scanner got a challenge page, not the site, so HSTS, CSP, X-Frame-Options, nosniff and version leaks were not checked",
+                        baseline="The site's real page",
+                        description="Bot protection answered the scanner instead of the site. Its challenge page does not carry the site's security headers, so scoring it would be wrong.",
+                        technical_details=f"HTTP {resp.status_code}, {len(resp.content)} bytes from {resp.url}",
+                        remediation="If you own this site, allow the Veritas-Scanner user agent through your bot protection, then scan again.",
+                        auto_fixable=False,
+                        permission_required=False,
+                        remediation_type="web_server_config",
+                    )
+                )
+                return {"tests": tests, "headers": headers_dict, "untrusted_metadata": untrusted_meta,
+                        "entropy": entropy, "blocked_by": vendor}
 
             # 1. HSTS Check
             hsts = headers_dict.get("strict-transport-security")
@@ -1142,7 +1217,8 @@ class LiveSecurityScanner:
         try:
             # Prefer verified TLS; if self-signed, proceed with diagnostic probe
             async with httpx.AsyncClient(
-                timeout=probe_timeout, verify=False, event_hooks=meter.hooks if meter else None
+                timeout=probe_timeout, verify=False, headers=SCANNER_HEADERS,
+                event_hooks=meter.hooks if meter else None,
             ) as client:
                 # Single-page apps answer every address with their home page and HTTP 200. Learn
                 # what this site returns for an address that cannot exist, so that page is never
@@ -1164,6 +1240,8 @@ class LiveSecurityScanner:
                             responded += 1
                             if path in self.PUBLIC_BY_DESIGN or resp.status_code != 200 or not resp.content:
                                 return None
+                            if bot_wall(resp):
+                                return None  # a challenge page, not the file
                             body = resp.content[:4096]
                             if body in fallbacks:
                                 return None  # the site's catch-all page, not the file

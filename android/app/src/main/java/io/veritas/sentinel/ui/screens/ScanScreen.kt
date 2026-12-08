@@ -161,7 +161,10 @@ private fun ReportView(r: SiteReport, before: Int?, onRescan: () -> Unit) {
             Text("Could not finish the scan", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${r.host} did not answer some checks in time, so there is no score. Sites on free hosting sleep when idle: open the site in your browser, wait until it loads, then scan again.",
+                if (r.blockedBy.isNotEmpty())
+                    "${r.blockedBy} bot protection answered instead of ${r.host}, so its security headers could not be checked and there is no score. If you own this site, allow the Veritas-Scanner user agent through your bot protection, then scan again."
+                else
+                    "${r.host} did not answer some checks in time, so there is no score. Sites on free hosting sleep when idle: open the site in your browser, wait until it loads, then scan again.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

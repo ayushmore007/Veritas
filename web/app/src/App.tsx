@@ -1,10 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { openStream } from './api'
 import { CommandSearch, type CommandItem } from './components/CommandSearch'
 import { DotBackdrop } from './components/DotBackdrop'
 import { TreeMenu, type MenuItem } from './components/TreeMenu'
-import { Logo, verdictLabel } from './components/ui'
+import { Logo } from './components/ui'
 import Landing from './pages/Landing'
 
 // The console loads on demand, so the landing page does not carry every screen.
@@ -37,24 +36,6 @@ const activeLeaf = (path: string): string | null => {
   const leaves = flat(MENU).filter((l) => l.to && (l.to === '/app' ? path === '/app' : path.startsWith(l.to)))
   leaves.sort((a, b) => (b.to?.length ?? 0) - (a.to?.length ?? 0))
   return leaves[0]?.id ?? null
-}
-
-/** The latest live verdicts, scrolling along the top bar like a newsroom ticker. */
-function LiveTicker() {
-  const [items, setItems] = useState<any[]>([])
-  useEffect(() => openStream((e) => setItems((xs) => [e, ...xs].slice(0, 8)), () => {}), [])
-  if (!items.length) return <div className="ticker" aria-hidden="true"><span className="ticker-tag"><span className="ticker-dot" />Live</span><div className="ticker-view"><span className="ticker-item">Connecting to the digital twin…</span></div></div>
-  const row = items.map((e) => (
-    <span className="ticker-item" key={e.event_id}>
-      <b>{verdictLabel(e.verdict)}</b> flow {String(e.flow_id).slice(0, 8)} · truth {e.ground_truth} · claims {e.claims_status}
-    </span>
-  ))
-  return (
-    <div className="ticker" role="status" aria-label="Latest live verdicts">
-      <span className="ticker-tag"><span className="ticker-dot" />Live</span>
-      <div className="ticker-view"><div className="ticker-track">{row}{row}</div></div>
-    </div>
-  )
 }
 
 function Shell() {
@@ -97,7 +78,6 @@ function Shell() {
         <header className="top">
           <button className="btn sm menu-btn" onClick={() => setOpen(!open)} aria-label="Toggle menu">☰</button>
           <CommandSearch items={commands} extra={inspectFlow} />
-          <LiveTicker />
         </header>
         <main id="main" className="content page-in" key={loc.pathname}><Suspense fallback={<p className="muted" role="status">Loading…</p>}><Outlet /></Suspense></main>
       </div>
